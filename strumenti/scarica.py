@@ -2,7 +2,7 @@
 """Scarica gli orari pubblici: UdR Astral (pagine ufficiali), Roma Servizi per la Mobilita', Cotral e Trenitalia (BusOne via Transitous).
 Uso: scarica.py cartella"""
 import json, os, re, sys, time, urllib.request
-D = sys.argv[1]; os.makedirs(D, exist_ok=True); UA = {'User-Agent': 'castelli-in-bus (aggiornamento orari, uso non commerciale)'}
+D = sys.argv[1]; os.makedirs(D, exist_ok=True); UA = {'User-Agent': 'muoviamoci-in-coincidenza (aggiornamento orari, uso non commerciale)'}
 def prendi(u):
     for i in range(3):
         try: return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=180).read()
@@ -23,3 +23,15 @@ for nome, u in {'roma.zip': 'https://romamobilita.it/sites/default/files/rome_st
     b = prendi(u)
     if b[:2] != b'PK': sys.exit(nome + ': il file ricevuto non e\' uno zip')
     open(f'{D}/{nome}', 'wb').write(b); print(nome, len(b))
+
+# facoltativi: se uno manca la app resta aggiornata senza quel servizio
+for x in ('eu_flixbus', 'eu_blablacar-bus', 'it_Toscana-Toremar', 'it_Sardegna-Ferries-Collegamenti-isole-minori'):
+    try:
+        b = prendi(f'https://api.transitous.org/gtfs/{x}.gtfs.zip')
+        if b[:2] == b'PK': open(f'{D}/{x}.zip', 'wb').write(b); print(x, len(b))
+    except Exception as e: print(x, 'non disponibile:', e)
+# navi per Ponza e Ventotene: le prossime corse dal servizio che alimenta la pagina iniziale di laziomar.it, una lettura al giorno
+try:
+    r = json.loads(prendi('https://www.laziomar.it/?option=com_laziomar&task=backend.allRace&format=json&unit=3&number=40' + ''.join(f'&routes[]={i}' for i in (10, 1, 19, 3, 21, 11, 2, 20, 9, 5, 4, 22))))['data']['output']
+    json.dump(r, open(f'{D}/laziomar.json', 'w'), ensure_ascii=False); print('Laziomar', sum(len(x.get('corse') or []) for x in r), 'corse')
+except Exception as e: print('Laziomar non disponibile:', e)

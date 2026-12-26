@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Castelli in bus</title>
-<meta name="claude:search" content="App di viaggio per autobus, treni e metro tra Castelli Romani, Roma, Lazio e aeroporti. Consiglia il percorso, mostra le linee vicine con le prossime partenze e tutte le fermate di ogni linea. I mezzi disegnati in alto cambiano secondo il percorso. Pianificatore di viaggio, orari, travel planner.">
+<title>Muoviamoci in coincidenza</title>
+<meta name="claude:search" content="App di viaggio per autobus, treni, metro e navi: tutto il Lazio, i treni d'Italia, i bus interregionali e gli aeroporti. Consiglia il percorso, mostra le linee vicine con le prossime partenze e tutte le fermate di ogni linea. I mezzi disegnati in alto cambiano secondo il percorso. Pianificatore di viaggio, orari, travel planner.">
 <style>
 @font-face{font-family:Archivo;src:url(vendor/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
 :root{color-scheme:light dark;--bg:#fff;--ink:#24121a;--soft:#6b525c;--vino:#7a1535;--vino2:#560c24;--uva:#7a1535;--sole:#f4d548;--riga:#e4d8dc;--campo:#f7f1f3;--airl:#0033a1;--ora:#efe7dc}
@@ -45,7 +45,7 @@ header p{margin-top:4px;color:#f6d9e1}
 @keyframes arriva{from{transform:translateX(-120px);opacity:0}}
 </style>
 <header>
-<div class="w"><div class="su"><h1 translate="no">Castelli in bus</h1><select id="lingua" aria-label="Lingua"></select></div><p id="sotto">Il percorso giusto tra Castelli, Roma e Lazio</p></div>
+<div class="w"><div class="su"><h1 translate="no">Muoviamoci in coincidenza</h1><select id="lingua" aria-label="Lingua"></select></div><p id="sotto">Bus, treni, metro e navi con i cambi giusti</p></div>
 <div class="scena"><svg class="sf" width="2600" height="176" viewBox="-940 0 2600 176" aria-hidden="true"><defs>
 <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4e6"/><stop offset=".62" stop-color="#d9eff9"/><stop offset="1" stop-color="#fdeccb"/></linearGradient>
 <linearGradient id="prato" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8cc46d"/><stop offset="1" stop-color="#4f9a51"/></linearGradient>
@@ -106,6 +106,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 .va{font-size:13px;margin:4px 0;opacity:.8}.cp{margin:8px 0 10px}.cp p{font-size:14px;margin:0}.cp div{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.cp a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1.500px solid var(--riga);border-radius:10px;background:var(--bg);font-weight:700;color:var(--uva);text-decoration:none}.tx{margin-top:8px;padding:10px 12px;background:var(--campo);border-radius:10px}.tx p{font-size:14px}.tx .filtri{margin:8px 0 2px}.tx a{display:inline-flex;align-items:center;min-height:44px;margin-inline-end:18px;font-weight:700;color:var(--uva)}.tx h3{font-size:16px;margin-top:6px}.tel{display:grid;gap:8px;margin:6px 0 10px}.tx .tel a{display:flex;justify-content:space-between;gap:10px;margin:0;padding:0 12px;border:1.500px solid var(--riga);border-radius:10px;background:var(--bg);text-decoration:none}.tel.ap{display:flex;flex-wrap:wrap}.vo{margin-bottom:14px}.cmp summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer;color:var(--uva)}.cmp ul{columns:2;list-style:none;margin:8px 0;padding:0;font-size:15px}.cmp li{break-inside:avoid;padding:3px 0}.cmp li b{color:var(--uva)}.sci{background:#ffe9e2;color:#5a1408;border:1.500px solid #d8553a;border-radius:10px;padding:0 14px;margin-bottom:14px}.sci summary{min-height:46px;display:flex;align-items:center;font-weight:700;cursor:pointer}.sci ul{margin:0;padding-inline-start:20px}.sci li{margin-bottom:8px}.sci p{padding-bottom:12px}.sci a{color:#5a1408;font-weight:700}
 .pz{font-size:15px;margin:6px 0 2px}.pz span{color:var(--soft)}
 #gps{font-weight:600;color:var(--uva);padding:0}
+.or span b{font-size:inherit;font-weight:700;color:inherit}
 </style>
 <main>
 <section id="v-percorso">
@@ -216,6 +217,8 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 <tr><th translate="no">Trenitalia FL1</th><td translate="no">Fiumicino Aeroporto – Roma</td><td translate="no">8,00 €</td></tr>
 <tr><th translate="no">Trenitalia</th><td>Aeroporto di Fiumicino – altre stazioni del Lazio</td><td translate="no">11,00 €</td></tr>
 <tr><th translate="no">Leonardo Express</th><td translate="no">Roma Termini – Fiumicino Aeroporto</td><td translate="no">14,00 €</td></tr>
+<tr><th translate="no">Laziomar</th><td translate="no">Formia – Ponza</td><td translate="no">17,50 – 27,35 €</td></tr>
+<tr><th translate="no">Laziomar</th><td translate="no">Formia – Ventotene</td><td translate="no">14,50 – 22,10 €</td></tr>
 <tr><th translate="no">Metrebus BIRG</th><td>Un giorno in tutto il Lazio, secondo le zone</td><td translate="no">4,00 – 16,50 €</td></tr>
 <tr><th translate="no">Taxi Roma</th><td translate="no">3,50 – 7,50 € + km, min. 9,00 €</td><td translate="no">1,33 – 1,73 €/km</td></tr>
 <tr><th translate="no">Parking, Airport Line</th><td>Navette</td><td>gratis</td></tr>
@@ -224,15 +227,16 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 <div id="taxi-i" class="tx" translate="no"></div>
 <h2 style="margin-top:28px">Responsabilità</h2>
 <p>Questa app è gratuita, indipendente e non collegata alle aziende di trasporto. Orari, percorsi e prezzi possono contenere errori o cambiare senza preavviso. Non siamo responsabili di errori di alcun genere, né di ritardi, corse perse, spese o danni, nei limiti consentiti dalla legge. Controlla sempre i canali ufficiali.</p>
-<p>Mancano i ritardi in tempo reale, gli Intercity e le Frecce.</p>
+<p>Mancano i ritardi in tempo reale, Italo, Itabus e altri operatori.</p>
 <p>I nomi delle fermate restano in italiano, come sui cartelli. Le traduzioni sono automatiche e possono contenere imprecisioni.</p>
 <p id="per" translate="no"></p>
 <h2 style="margin-top:28px">Fonti e licenze</h2>
-<ul translate="no"><li>Astral UdR <a href="https://udr2.astralspa.it/">2</a>, <a href="https://udr3.astralspa.it/">3</a>, <a href="https://udr4.astralspa.it/">4</a>, <a href="https://udr5.astralspa.it/">5</a>, <a href="https://udr6.astralspa.it/">6</a>, <a href="https://udr7.astralspa.it/">7</a>, <a href="https://udr10.astralspa.it/">10</a>, <a href="https://udr11.astralspa.it/">11</a>, <a href="https://udr.astralspa.it/abbonamenti/">Metrebus Plus</a></li><li><a href="https://romamobilita.it/">Roma Servizi per la Mobilità</a> (CC BY)</li><li><a href="https://busone.app">BusOne</a>, Cotral, Trenitalia, <a href="https://transitous.org/sources/">Transitous</a> (non-commercial)</li><li><a href="https://cotralspa.it/wp-content/uploads/2026/11/COTRAL_CARTA-DEI-SERVIZI_2026.pdf">Cotral 2026</a>, <a href="https://www.atac.roma.it/biglietti-e-abbonamenti">ATAC</a>, <a href="https://www.regione.lazio.it/sites/default/files/documentazione/2026/Allegato-6-sistema-tariffario-10-03-2026.pdf">Regione Lazio</a></li><li><a href="https://www.adr.it/pax-fco-autobus">Aeroporti di Roma</a>, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></li><li><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY)</li><li><a href="https://github.com/aubryio/minotor">minotor</a> (MIT), Archivo (SIL OFL)</li></ul>
+<ul translate="no"><li>Astral UdR <a href="https://udr2.astralspa.it/">2</a>, <a href="https://udr3.astralspa.it/">3</a>, <a href="https://udr4.astralspa.it/">4</a>, <a href="https://udr5.astralspa.it/">5</a>, <a href="https://udr6.astralspa.it/">6</a>, <a href="https://udr7.astralspa.it/">7</a>, <a href="https://udr10.astralspa.it/">10</a>, <a href="https://udr11.astralspa.it/">11</a>, <a href="https://udr.astralspa.it/abbonamenti/">Metrebus Plus</a></li><li><a href="https://romamobilita.it/">Roma Servizi per la Mobilità</a> (CC BY)</li><li><a href="https://busone.app">BusOne</a>, Cotral, Trenitalia, <a href="https://transitous.org/sources/">Transitous</a> (non-commercial)</li><li><a href="https://cotralspa.it/wp-content/uploads/2026/11/COTRAL_CARTA-DEI-SERVIZI_2026.pdf">Cotral 2026</a>, <a href="https://www.atac.roma.it/biglietti-e-abbonamenti">ATAC</a>, <a href="https://www.regione.lazio.it/sites/default/files/documentazione/2026/Allegato-6-sistema-tariffario-10-03-2026.pdf">Regione Lazio</a></li><li><a href="https://www.adr.it/pax-fco-autobus">Aeroporti di Roma</a>, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></li><li><a href="https://www.flixbus.it/">FlixBus</a>, <a href="https://transport.data.gouv.fr/datasets/blablacar-bus-horaires-theoriques-et-temps-reel-du-reseau-europeen">BlaBlaCar Bus</a> (ODbL), <a href="https://www.toremar.it/">Toremar</a>, <a href="https://www.delcomar.it/">Delcomar</a>, <a href="https://transitous.org/sources/">Transitous</a></li><li><a href="https://www.laziomar.it/">Laziomar</a></li><li><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY)</li><li><a href="https://github.com/aubryio/minotor">minotor</a> (MIT), Archivo (SIL OFL)</li></ul>
 <h2 style="margin-top:28px" translate="no">Privacy</h2>
 <p>Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate a nessuno. Le ultime ricerche restano solo su questo dispositivo.</p>
 <p>Se tocchi Uber o la ricerca di un taxi, i luoghi del viaggio passano a quel servizio.</p>
 <button type="button" id="canc" style="font-weight:700;color:var(--uva);padding:0">Cancella le ultime ricerche</button>
+<p translate="no" style="color:var(--soft);font-size:14px">Muoviamoci in coincidenza 1.0</p>
 </div></section>
 </main>
 <style>

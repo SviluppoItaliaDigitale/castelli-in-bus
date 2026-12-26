@@ -38,37 +38,77 @@ nA = len(trips)
 import os
 dove = os.path.dirname(roma); GG = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday']
 def minusc(n): return re.sub(r"(^|[\s'.(/-])([a-zà-ù])", lambda k: k[1] + k[2].upper(), n.lower())
-def altro(f, pre, scegli, nomef):
-    z = zipfile.ZipFile(os.path.join(dove, f)); L = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig')); att = {}
-    for c in L('calendar.txt'):
-        for d in giorni:
-            if c['start_date'] <= d <= c['end_date'] and c[GG[dt.datetime.strptime(d, '%Y%m%d').weekday()]] == '1': att.setdefault(c['service_id'], set()).add(d)
-    for c in L('calendar_dates.txt'):
-        if c['date'] in S: (set.add if c['exception_type'] == '1' else set.discard)(att.setdefault(c['service_id'], set()), c['date'])
+LAZIO, ITALIA = (41.15, 42.95, 11.3, 14.1), (35.4, 47.2, 6.6, 18.7)  # latitudine e longitudine minime e massime
+ieri = (dt.datetime.strptime(giorni[0], '%Y%m%d') - dt.timedelta(1)).strftime('%Y%m%d'); domani = lambda d: (dt.datetime.strptime(d, '%Y%m%d') + dt.timedelta(1)).strftime('%Y%m%d')
+minuti = lambda t: (lambda x: int(x[0]) * 60 + int(x[1]))(t.split(':'))
+def altro(f, pre, scegli, nomef, box=LAZIO, italiana=lambda q: True, fuso=None):
+    f = os.path.join(dove, f)
+    if not os.path.exists(f): print(f, 'manca'); return
+    z = zipfile.ZipFile(f); L = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig')); att = {}; utili = [ieri] + giorni; U = set(utili); agg = 0
+    if fuso:  # orari scritti in un altro fuso: si portano all'ora italiana; se cambia l'ora legale si tengono solo i giorni con lo stesso scarto
+        from zoneinfo import ZoneInfo
+        sc = lambda d: int((lambda x: x.utcoffset() - x.replace(tzinfo=ZoneInfo(fuso)).utcoffset())(dt.datetime.strptime(d + '12', '%Y%m%d%H').replace(tzinfo=ZoneInfo('Europe/Rome'))).total_seconds() // 60)
+        agg = sc(giorni[0]); utili = [d for d in utili if sc(d) == agg]; U = set(utili)
+    if 'calendar.txt' in z.namelist():
+        for c in L('calendar.txt'):
+            for d in utili:
+                if c['start_date'] <= d <= c['end_date'] and c[GG[dt.datetime.strptime(d, '%Y%m%d').weekday()]] == '1': att.setdefault(c['service_id'], set()).add(d)
+    if 'calendar_dates.txt' in z.namelist():
+        for c in L('calendar_dates.txt'):
+            if c['date'] in U: (set.add if c['exception_type'] == '1' else set.discard)(att.setdefault(c['service_id'], set()), c['date'])
     ok = {}
     for q in L('stops.txt'):
+        if not q['stop_lat'] or not italiana(q): continue
         la, lo = float(q['stop_lat']), float(q['stop_lon']); b = q['stop_id'].split(':')[0]
-        if 41.15 < la < 42.95 and 11.3 < lo < 14.1:  # tutto il Lazio, Cassinate compreso
-            ok[q['stop_id']] = b; stops.setdefault(pre + b, (nomef(q['stop_name']), la, lo))
+        if box[0] < la < box[1] and box[2] < lo < box[3]: ok[q['stop_id']] = b; stops.setdefault(pre + b, (nomef(q['stop_name']), la, lo))
     R = {x['route_id']: x for x in L('routes.txt')}; T = {t['trip_id']: t for t in L('trips.txt') if att.get(t['service_id'])}; seq = {}
     for t in L('stop_times.txt'):
-        if t['trip_id'] in T and t['stop_id'] in ok: seq.setdefault(t['trip_id'], []).append((int(t['stop_sequence']), t['arrival_time'], t['departure_time'], pre + ok[t['stop_id']]))
-    usati = set(); n = 0
+        if t['trip_id'] in T and t['stop_id'] in ok and (t['arrival_time'] or t['departure_time']): seq.setdefault(t['trip_id'], []).append((int(t['stop_sequence']), minuti(t['arrival_time'] or t['departure_time']) + agg, minuti(t['departure_time'] or t['arrival_time']) + agg, pre + ok[t['stop_id']]))
+    usati = {}; n = 0
     for i, v in seq.items():
-        v.sort(); e = scegli(R[T[i]['route_id']], T[i], v)
+        v.sort(); e = scegli(R[T[i]['route_id']], T[i], v); s = T[i]['service_id']
         if len(v) < 2 or not e: continue
-        rid = pre + e; routes[rid] = ('ROMA', e, e, R[T[i]['route_id']]['route_type']); trips.append((rid, pre + T[i]['service_id'], pre + i)); usati.add(T[i]['service_id']); n += 1
-        times.extend((pre + i, a, b, q, k) for k, (_, a, b, q) in enumerate(v))
-    cal.extend((pre + u, d, 1) for u in usati for d in att[u]); print(f, n, 'corse')
+        rid = pre + e; routes[rid] = ('ROMA', e, e, R[T[i]['route_id']]['route_type'])
+        if att[s] & S:
+            trips.append((rid, pre + s, pre + i)); usati[pre + s] = att[s] & S; n += 1; times.extend((pre + i, hms(a), hms(b), q, k) for k, (_, a, b, q) in enumerate(v))
+        # corse che passano la mezzanotte: le fermate dopo le 24 valgono anche nel giorno dopo
+        w = [x for x in v if x[1] >= 1440]; dopo = {domani(d) for d in att[s]} & S
+        if len(w) > 1 and dopo: trips.append((rid, pre + s + '+1', pre + i + '+1')); usati[pre + s + '+1'] = dopo; times.extend((pre + i + '+1', hms(a - 1440), hms(b - 1440), q, k) for k, (_, a, b, q) in enumerate(w))
+    cal.extend((u, d, 1) for u, x in usati.items() for d in x); print(os.path.basename(f), n, 'corse')
 def cotral(n):
     n = n.split(' # ')[0]; a, _, b = n.partition(' | '); return f'{b} ({minusc(a)})' if b else n
+TIPI = {'FR': 'Frecciarossa', 'FA': 'Frecciargento', 'FB': 'Frecciabianca', 'IC': 'Intercity', 'ICN': 'Intercity Notte', 'EC': 'EuroCity', 'EN': 'EuroNight', 'BUS': 'Autobus sostitutivo'}
 def treno(x, t, v):
-    if x['route_short_name'] not in ('REG', 'RV', 'BUS'): return None
     leo = len(v) == 2 and {v[0][3], v[1][3]} == {'T:08412', 'T:08409'}
-    return 'Trenitalia|' + ('Leonardo Express' if leo else 'Autobus sostitutivo' if x['route_short_name'] == 'BUS' else 'Treno') + '|' + minusc(t['trip_headsign'])
+    return 'Trenitalia|' + ('Leonardo Express' if leo else TIPI.get(x['route_short_name'], 'Treno')) + '|' + minusc(t['trip_headsign'])
 altro('it_Lazio-Cotral.zip', 'C:', lambda x, t, v: 'Cotral|Cotral|' + x['route_long_name'].split(' # ')[0].replace(' (Comune)', ''), cotral)
 altro('it_Lazio-Cotral-Ferrovie.zip', 'F:', lambda x, t, v: 'Cotral|' + {'ROMALIDO': 'Metromare'}.get(x['route_short_name'], 'Treno') + '|' + ('Roma Porta San Paolo - Lido' if x['route_short_name'] == 'ROMALIDO' else x['route_long_name']), lambda n: n)
-altro('it_trenitalia.zip', 'T:', treno, lambda n: 'Stazione ' + minusc(n))
+altro('it_trenitalia.zip', 'T:', treno, lambda n: 'Stazione ' + minusc(n), ITALIA)
+IT = lambda q: q.get('stop_timezone') == 'Europe/Rome'
+INGLESE = [('Rome', 'Roma'), ('Naples', 'Napoli'), ('Milan', 'Milano'), ('Florence', 'Firenze'), ('Venice', 'Venezia'), ('Turin', 'Torino'), ('Genoa', 'Genova'), ('Padua', 'Padova'), ('Syracuse', 'Siracusa'), ('Mantua', 'Mantova'), ('Trent', 'Trento'), ('Leghorn', 'Livorno'), ('Bus [Ss]tation', 'autostazione'), ('[Tt]rain [Ss]tation', 'stazione'), ('Central [Ss]tation', 'stazione centrale'), ('Airport', 'aeroporto'), ('Bus [Ss]top', 'fermata'), ('City [Cc]ent(?:er|re)', 'centro')]
+def italiano(n):
+    for a, b in INGLESE: n = re.sub(r'\b' + a + r'\b', b, n)
+    return n
+altro('eu_flixbus.zip', 'X:', lambda x, t, v: None if x['route_type'] != '3' or re.match(r'\(Cancel', x['route_long_name']) else 'FlixBus|FlixBus|' + stops[v[-1][3]][0], italiano, ITALIA, IT, 'UTC')
+altro('eu_blablacar-bus.zip', 'B:', lambda x, t, v: 'BlaBlaCar Bus|BlaBlaCar Bus|' + stops[v[-1][3]][0], italiano, ITALIA, IT)
+def porto(n):
+    n = re.sub(r'\s*\([A-Z ]+\)\s*$', '', n.strip()).replace('P. Mediceo', 'Porto Mediceo'); n = re.sub(r'^Porto di ', '', n) if n.startswith('Porto di ') else n
+    return ('' if n.startswith('Porto') else 'Porto, ' if n.startswith('Isola') else 'Porto di ') + n + (" (Isola d'Elba)" if re.search(r'Cavo|Rio Marina|Portoferraio|Porto Azzurro', n) else '')
+altro('it_Toscana-Toremar.zip', 'M1:', lambda x, t, v: 'Toremar|Toremar|' + stops[v[-1][3]][0], porto, ITALIA)
+altro('it_Sardegna-Ferries-Collegamenti-isole-minori.zip', 'M2:', lambda x, t, v: 'Delcomar|Delcomar|' + stops[v[-1][3]][0], porto, ITALIA)
+# Laziomar: corse singole con data, ora e durata dette dalla compagnia; quelle sospese si saltano
+PORTI = {'FORMIA': ('Porto di Formia, navi per Ponza e Ventotene', 41.25657, 13.61163), 'PONZA': ('Porto di Ponza', 40.89426, 12.96339), 'VENTOTENE': ('Porto di Ventotene', 40.79888, 13.43344), 'ANZIO': ('Porto di Anzio', 41.4456, 12.6302)}; nl = 0
+if os.path.exists(dove + '/laziomar.json'):
+    for x in json.load(open(dove + '/laziomar.json')):
+        r = x['tratta']; veloce = r['descrizione'].endswith('UV')
+        if not {r['porto_partenza'], r['porto_arrivo']} <= set(PORTI): continue
+        for c in x.get('corse') or []:
+            d = c['data'].replace('-', '')
+            if d not in S or c.get('flag_sospeso') == '1': continue
+            for k in (r['porto_partenza'], r['porto_arrivo']): stops['M:' + k] = PORTI[k]
+            n = f"Laziomar|Laziomar{' veloce' if veloce else ''}|{PORTI[r['porto_arrivo']][0].split(',')[0]}"; rid = 'M:' + n; routes[rid] = ('ROMA', n, n, 4); i = f"M:{c['id_corsa']}"; a = minuti(c['partenza_ora']); nl += 1
+            trips.append((rid, i, i)); cal.append((i, d, 1)); times += [(i, hms(a), hms(a), 'M:' + r['porto_partenza'], 0), (i, hms(a + int(c['tempo_percorrenza'])), hms(a + int(c['tempo_percorrenza'])), 'M:' + r['porto_arrivo'], 1)]
+print('Laziomar', nl, 'corse')
 z = zipfile.ZipFile(roma); leggi = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig'))
 ag = {a['agency_id']: a['agency_name'] for a in leggi('agency.txt')}
 serv = set()
@@ -84,6 +124,15 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as o:
         b = io.StringIO(); w = csv.writer(b); w.writerow(h); w.writerows(righe); o.writestr(n, b.getvalue())
     scrivi('agency.txt', ['agency_id','agency_name','agency_url','agency_timezone'], [('ASTRAL','Astral','https://udr.astralspa.it','Europe/Rome'),('ROMA','Roma','https://romamobilita.it','Europe/Rome')])
     scrivi('stops.txt', ['stop_id','stop_name','stop_lat','stop_lon'], [(k, *v) for k, v in stops.items()])
+    # dal porto alla stazione o alla fermata si cammina di piu': collegamenti a piedi fino a 1,8 km
+    from math import cos, radians, hypot
+    dist = lambda a, b: hypot(float(a[1]) - float(b[1]), (float(a[2]) - float(b[2])) * cos(radians(float(a[1])))) * 111200
+    tr = []
+    for k, v in stops.items():
+        if k[0] == 'M':
+            for h, w in stops.items():
+                if h[0] != 'M' and abs(float(w[1]) - float(v[1])) < .02 and 440 < (d := dist(v, w)) < 1800: m = int(d * 1.3 / 1.25) + 60; tr += [(k, h, 2, m), (h, k, 2, m)]
+    scrivi('transfers.txt', ['from_stop_id', 'to_stop_id', 'transfer_type', 'min_transfer_time'], tr)
     scrivi('routes.txt', ['route_id','agency_id','route_short_name','route_long_name','route_type'], [(k, *v) for k, v in routes.items()])
     scrivi('trips.txt', ['route_id','service_id','trip_id'], trips); scrivi('calendar_dates.txt', ['service_id','date','exception_type'], cal)
     with o.open('stop_times.txt', 'w', force_zip64=True) as f, io.TextIOWrapper(f, 'utf-8', newline='') as tx:

@@ -1,8 +1,8 @@
-# Castelli in bus
+# Muoviamoci in coincidenza
 
-App gratuita che consiglia come spostarsi con i mezzi pubblici tra Castelli Romani, Roma, aeroporti e Lazio.
+App gratuita che consiglia come spostarsi con i mezzi pubblici in tutto il Lazio, compresi gli aeroporti e le navi per Ponza e Ventotene, con i treni Trenitalia di tutta Italia e i bus interregionali FlixBus e BlaBlaCar Bus.
 
-È un progetto indipendente, senza pubblicità e senza scopo commerciale, non collegato ad Astral, Cotral, ATAC, Trenitalia o Aeroporti di Roma.
+È un progetto indipendente, senza pubblicità e senza scopo commerciale, non collegato ad alle aziende di trasporto o agli aeroporti citati.
 
 ## Cosa c'è
 
@@ -35,6 +35,9 @@ bash strumenti/aggiorna.sh
 - Linee UdR: pagine pubbliche di Astral
 - Roma: Roma Servizi per la Mobilità, licenza Creative Commons Attribuzione
 - Cotral e Trenitalia: BusOne, tramite Transitous, solo per uso non commerciale e con attribuzione
+- FlixBus, BlaBlaCar Bus (ODbL), Toremar, Delcomar: tramite Transitous
+- Navi per Ponza e Ventotene: prossime corse pubblicate da laziomar.it
+- Comuni, scuole e luoghi pubblici: OpenStreetMap (ODbL) e Overture Maps Foundation
 - Calcolo dei percorsi: minotor, licenza MIT
 - Carattere Archivo: licenza SIL Open Font License
 

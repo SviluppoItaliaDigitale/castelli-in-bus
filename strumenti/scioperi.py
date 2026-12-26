@@ -6,7 +6,7 @@ F = sys.argv[1]; vecchi = json.load(open(F, encoding='utf8')); righe = []
 pul = lambda x: re.sub(r'\s+', ' ', html.unescape(re.sub('<[^>]+>', ' ', x))).strip(); iso = lambda d: '-'.join(reversed(d.split('/')))
 try:
     for p in range(1, 12):
-        s = urllib.request.urlopen(urllib.request.Request(f'https://scioperi.mit.gov.it/scioperi?page={p}', headers={'User-Agent': 'castelli-in-bus'}), timeout=60).read().decode('utf8')
+        s = urllib.request.urlopen(urllib.request.Request(f'https://scioperi.mit.gov.it/scioperi?page={p}', headers={'User-Agent': 'muoviamoci-in-coincidenza'}), timeout=60).read().decode('utf8')
         c = [v for v in ([pul(x) for x in re.findall(r'<td[^>]*>(.*?)</td>', r, re.S)] for r in re.findall(r'<tr[^>]*>(.*?)</tr>', s, re.S)) if len(v) >= 8 and re.match(r'\d\d/\d\d/\d{4}$', v[0])]
         if not c: break
         righe += c

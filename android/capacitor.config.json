@@ -1,6 +1,6 @@
 {
-  "appId": "it.alessandrocuollo.castellinbus",
-  "appName": "Castelli in bus",
+  "appId": "it.alessandrocuollo.incoincidenza",
+  "appName": "In coincidenza",
   "webDir": "www",
   "loggingBehavior": "debug"
 }

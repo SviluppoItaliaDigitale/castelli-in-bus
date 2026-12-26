@@ -81,11 +81,12 @@ function pulisci(route) {
   return t;
 }
 // mezzo scelto per il primo tratto
-const PRIMO = { treno: (e, t) => t === 2 || e === 'Trenitalia', metro: (e, t) => t === 1, tram: (e, t) => t === 0, cotral: (e, t) => e === 'Cotral' && t === 3, astral: e => e === 'Astral', atac: (e, t) => t === 3 && !['Cotral', 'Astral', 'Trenitalia'].includes(e) };
-const TIPO = { treno: 2, metro: 1, tram: 0 };
+const LUNGHI = ['FlixBus', 'BlaBlaCar Bus'];
+const PRIMO = { treno: (e, t) => t === 2 || e === 'Trenitalia', metro: (e, t) => t === 1, tram: (e, t) => t === 0, cotral: (e, t) => e === 'Cotral' && t === 3, astral: e => e === 'Astral', pullman: e => LUNGHI.includes(e), nave: (e, t) => t === 4, atac: (e, t) => t === 3 && !['Cotral', 'Astral', 'Trenitalia', ...LUNGHI].includes(e) };
+const TIPO = { treno: 2, metro: 1, tram: 0, nave: 4 };
 function cerca({ da, a, min, verso, modi, primo }) {
   const giusto = primo && PRIMO[primo], corsa = r => { const x = orari.getServiceRouteInfo(r); return giusto(x.name.split('|')[0], x.type - 1) && r.getNbTrips() > 0; }, serve = s => orari.routesPassingThrough(s.id).some(r => corsa(r) && r.stopRouteIndices(s.id).some(i => i < r.getNbStops() - 1));
-  modi = modi || [0, 1, 2, 3]; if (giusto && !modi.includes(TIPO[primo] ?? 3)) modi = [...modi, TIPO[primo] ?? 3];
+  modi = modi || [0, 1, 2, 3, 4]; if (giusto && !modi.includes(TIPO[primo] ?? 3)) modi = [...modi, TIPO[primo] ?? 3];
   // senza fermate a portata di piedi si allarga la ricerca: l'ultimo tratto diventa in taxi
   const cercaF = (p, n, r) => { for (const k of [r, 1.5, 4, 10, 25]) { const v = fermate.findStopsByLocation(p[2], p[3], n, k); if (v.length) return v; } return []; };
   const A = giusto ? [1, 2.5, 6, 15, 30].reduce((v, k) => v.length ? v : fermate.findStopsByLocation(da[2], da[3], k < 3 ? 150 : 1500, k).filter(serve), []) : cercaF(da, 60, .6), B = cercaF(a, 150, .5), tratto = d => d < 40 ? { min: 0 } : d > 1800 ? { taxi: 1, km: d * 1.35 / 1000, min: 5 + Math.round(d * 1.35 / 1000 * 1.8) } : { min: passi(d) };
@@ -93,7 +94,9 @@ function cerca({ da, a, min, verso, modi, primo }) {
   // al massimo tre punti di partenza distinti: il motore collega da solo le fermate vicine a ciascuno
   const S = []; for (const s of A) if (S.length < 3 && S.every(k => metri(k.lat, k.lon, s.lat, s.lon) > 180)) S.push(s);
   const arrivi = new Set(B.map(s => s.id));
-  const inizio = verso === 'arrivo' ? Math.max(0, min - 300) : min, fine = verso === 'arrivo' ? min : min + 200, tutti = new Map();
+  const inizio = verso === 'arrivo' ? Math.max(0, min - 300 - Math.min(900, metri(da[2], da[3], a[2], a[3]) / 900)) : min, tutti = new Map(); let fine = verso === 'arrivo' ? min : min + 200;
+  // viaggi lunghi: meno ricerche, perché i bus di città contano poco e il telefono deve rispondere in fretta
+  const lungo = metri(da[2], da[3], a[2], a[3]) > 6e4, CAMBI = lungo ? [1, 4] : [0, 1, 2, 4]; if (lungo && !giusto) S.length = Math.min(S.length, 2);
   const aggiungi = t => {
     const b = t.filter(x => x.bus); if (!b.length || (giusto && !giusto(b[0].ente, b[0].tipo))) return;
     const i = t.indexOf(b[0]), j = t.lastIndexOf(b[b.length - 1]);
@@ -107,14 +110,8 @@ function cerca({ da, a, min, verso, modi, primo }) {
     v.costo = (verso === 'arrivo' ? (min - parte) : (arriva - min)) + v.durata * .35 + v.cambi * 9 + v.piedi * .8 + (km ? 15 + km * 4 : 0);
     const k = b.map(x => x.ente + x.n + x.p).join(); if (!(tutti.get(k)?.costo <= v.costo)) tutti.set(k, v);
   };
-  for (const s of S) {
-    for (const cambi of [0, 1, 2, 4]) {
-      const res = router.rangeRoute(new RangeQuery.Builder().from(s.id).to(arrivi).departureTime(inizio).lastDepartureTime(fine).maxTransfers(cambi).minTransferTime(3).transportModes(new Set(modi.map(x => x + 1))).build());
-      for (const r of res.routes()) {
-        aggiungi(pulisci(r));
-      }
-    }
-  }
+  const prova = (dalle = inizio, S1 = S) => { for (const s of S1) for (const cambi of CAMBI) for (const r of router.rangeRoute(new RangeQuery.Builder().from(s.id).to(arrivi).departureTime(dalle).lastDepartureTime(fine).maxTransfers(cambi).minTransferTime(3).transportModes(new Set(modi.map(x => x + 1))).build()).routes()) aggiungi(pulisci(r)); };
+  prova();
   // il motore preferisce altri mezzi: si sale comunque su quello scelto e si continua da dove conviene scendere
   if (giusto && !tutti.size) {
     const cand = [];
@@ -134,6 +131,8 @@ function cerca({ da, a, min, verso, modi, primo }) {
       if (!arrivi.has(c.y.id)) for (const cambi of [0, 2]) for (const r of router.rangeRoute(new RangeQuery.Builder().from(c.y.id).to(arrivi).departureTime(c.o + 2).lastDepartureTime(c.o + 75).maxTransfers(cambi).minTransferTime(3).transportModes(new Set(modi.map(x => x + 1))).build()).routes()) { const t = pulisci(r), b = t.find(x => x.bus); if (b && !(b.n === primaCorsa.n && b.ente === primaCorsa.ente && b.area === primaCorsa.area)) aggiungi([primaCorsa, ...t]); }
     }
   }
+  // niente nelle prime ore, per esempio una nave che parte più tardi: si guarda avanti un pezzo alla volta fino a notte
+  if (verso !== 'arrivo') while (!tutti.size && fine < Math.min(min + 960, 1560)) { const da0 = fine + 1; fine += 180; prova(da0, S.slice(0, 2)); }
   const l = [...tutti.values()].sort((x, y) => x.costo - y.costo), scelti = [];
   for (const v of l) if (scelti.length < 4 && !scelti.some(s => s.parte >= v.parte && s.arriva <= v.arriva && s.cambi <= v.cambi && s.piedi <= v.piedi)) scelti.push(v);
   return scelti;
@@ -144,7 +143,7 @@ function mappa() {
   for (const v of perLinea().values()) for (const r of v.r) {
     if (!r.getNbTrips()) continue; const f = Array.from({ length: r.getNbStops() }, (_, i) => fermate.findStopById(r.stopId(i)));
     for (const s of f) { const k = punti.get(s.id); if (!k || v.tipo < k[3]) punti.set(s.id, [s.name, s.lat, s.lon, v.tipo, v.nome.split('|')[0]]); }
-    const chiave = v.nome + f.map(s => s.id).join(); if (v.tipo < 3) { if (!vis.has(chiave)) { vis.add(chiave); ferro.push([v.nome, v.tipo, f.flatMap(s => [s.lat, s.lon])]); } continue; }
+    const chiave = v.nome + f.map(s => s.id).join(); if (v.tipo < 3 || v.tipo === 4) { if (!vis.has(chiave)) { vis.add(chiave); ferro.push([v.nome, v.tipo, f.flatMap(s => [s.lat, s.lon])]); } continue; }
     for (let i = 1; i < f.length; i++) { const a = f[i - 1], b = f[i], k = a.id < b.id ? a.id + '-' + b.id : b.id + '-' + a.id; if (vis.has(k)) continue; vis.add(k); if (metri(a.lat, a.lon, b.lat, b.lon) < 6000) bus.push(a.lat, a.lon, b.lat, b.lon); }
   }
   // i treni diretti saltano le stazioni: si toglie il tratto lungo quando esiste gia' un percorso fermata per fermata

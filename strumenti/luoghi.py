@@ -58,8 +58,8 @@ if vuoti: print('comuni senza fermate vicine:', ', '.join(vuoti))
 out += [[n, t, la, lo] for n, la, lo, t in json.load(open(QUI + '/posti.json'))]
 for i, n, la, lo in r.values():
     la, lo = float(la), float(lo)
-    if not (41 < la < 43) or len(n.strip()) < 2: continue
-    e = {'A': 'Astral', 'R': 'Roma', 'C': 'Cotral', 'F': 'Treno', 'T': 'Treno'}[i[0]]; n = n if e != 'Roma' or n != n.upper() else bello(n)
+    if len(n.strip()) < 2 or not corse[i]: continue
+    e = {'A': 'Astral', 'R': 'Roma', 'C': 'Cotral', 'F': 'Treno', 'T': 'Treno', 'X': 'FlixBus', 'B': 'BlaBlaCar Bus', 'M': 'Porto'}[i[0]]; n = n if e != 'Roma' or n != n.upper() else bello(n)
     for x in g.setdefault((n, e), []):
         if abs(x[0]-la) + abs(x[1]-lo) < .004: break
     else: g[n, e].append((la, lo))

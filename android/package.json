@@ -1,8 +1,8 @@
 {
-  "name": "castelli-in-bus-app",
+  "name": "in-coincidenza-app",
   "version": "1.0.0",
   "private": true,
-  "description": "App di Castelli in bus costruita con Capacitor",
+  "description": "App Muoviamoci in coincidenza costruita con Capacitor",
   "scripts": {
     "sync": "cap sync android",
     "apri": "cap open android"
