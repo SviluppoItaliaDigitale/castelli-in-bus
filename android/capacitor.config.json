@@ -1,0 +1,6 @@
+{
+  "appId": "it.alessandrocuollo.castellinbus",
+  "appName": "Castelli in bus",
+  "webDir": "www",
+  "loggingBehavior": "debug"
+}

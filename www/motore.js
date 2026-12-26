@@ -1,0 +1,141 @@
+/* Calcolo dei percorsi fuori dallo schermo principale. Motore: minotor 13.0.5 (MIT, Aubry Cholleton e collaboratori). */
+importScripts('vendor/minotor.umd.js');
+const { Router, RangeQuery, StopsIndex, Timetable } = minotor;
+let giorno = null, orari = null, fermate = null, router = null;
+
+let base = '';
+// i file scaricati dalla rete restano sul telefono per l'uso senza connessione; quelli dei giorni passati si cancellano
+async function prendi(f) {
+  if (!base) return fetch(f);
+  let c = null; try { c = await caches.open('orari'); } catch {}
+  try { const r = await fetch(base + f, { cache: 'no-cache' }); if (r.ok && c) { await c.put(base + f, r.clone()); const oggi = new Date().toISOString().slice(0, 10); for (const k of await c.keys()) { const d = /o-(\d{4}-\d\d-\d\d)\.bin/.exec(k.url)?.[1]; if (d && d < oggi) c.delete(k); } } if (r.ok) return r; throw 0; }
+  catch (e) { const v = c && await c.match(base + f); if (v) return v; throw e; }
+}
+async function leggi(f) {
+  const r = await prendi(f); if (!r.ok) throw new Error('dati');
+  const s = r.body.pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function carica(g) {
+  if (g === giorno) return;
+  if (!fermate) fermate = StopsIndex.fromData(await leggi('dati/fermate.bin'));
+  orari = Timetable.fromData(await leggi('dati/o-' + g + '.bin'));
+  router = new Router(orari, fermate); giorno = g;
+}
+const metri = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.hypot(x, y) * 6371000; };
+const passi = m => Math.max(1, Math.round(m * 1.3 / 75));
+
+// fermate attraversate da una corsa tra salita e discesa, con gli orari
+function intermedie(l) {
+  for (const r of orari.routesPassingThrough(l.from.id)) {
+    if (orari.getServiceRouteInfo(r).name !== l.route.name) continue;
+    for (const i of r.stopRouteIndices(l.from.id)) for (let j = i + 1; j < r.getNbStops(); j++) if (r.stopId(j) === l.to.id)
+      for (let t = 0; t < r.getNbTrips(); t++) if (r.departureFrom(i, t) === l.departureTime && r.arrivalAt(j, t) === l.arrivalTime)
+      { const v = Array.from({ length: j - i - 1 }, (_, k) => [nomeF(r.stopId(i + 1 + k)), r.departureFrom(i + 1 + k, t)]); v.m = 0; for (let k = i; k < j; k++) { const x = fermate.findStopById(r.stopId(k)), y = fermate.findStopById(r.stopId(k + 1)); v.m += metri(x.lat, x.lon, y.lat, y.lon); } return v; }
+  }
+  return [];
+}
+const nomeF = id => fermate.findStopById(id).name;
+let indice = null, indiceG = null;
+function perLinea() {
+  if (indiceG === giorno) return indice;
+  indice = new Map(); indiceG = giorno;
+  for (let i = 0, r; (r = orari.getRoute(i)); i++) { const x = orari.getServiceRouteInfo(r); let v = indice.get(x.name); if (!v) indice.set(x.name, v = { nome: x.name, tipo: x.type - 1, r: [], corse: 0 }); v.r.push(r); v.corse += r.getNbTrips(); }
+  return indice;
+}
+const linee = () => [...perLinea().values()].filter(v => v.corse).map(v => ({ nome: v.nome, tipo: v.tipo, corse: v.corse }));
+function linea(nome) {
+  const m = new Map();
+  for (const r of perLinea().get(nome)?.r || []) {
+    const f = Array.from({ length: r.getNbStops() }, (_, i) => r.stopId(i)), k = f.join(); let v = m.get(k);
+    if (!v) m.set(k, v = { fermate: f.map(nomeF), punti: f.map(x => { const y = fermate.findStopById(x); return [y.lat, y.lon]; }), corse: [] });
+    for (let t = 0; t < r.getNbTrips(); t++) v.corse.push(f.map((_, i) => i ? r.arrivalAt(i, t) : r.departureFrom(0, t)));
+  }
+  return [...m.values()].map(v => ({ ...v, corse: v.corse.sort((a, b) => a[0] - b[0]) })).sort((a, b) => b.corse.length - a.corse.length);
+}
+// fermate piu' vicine a un punto: per ogni linea e direzione la fermata piu' comoda e le prossime tre partenze
+function vicino({ da, min }) {
+  const vis = new Map();
+  for (const s of fermate.findStopsByLocation(da[2], da[3], 120, 1)) {
+    const d = metri(s.lat, s.lon, da[2], da[3]);
+    for (const r of orari.routesPassingThrough(s.id)) for (const i of r.stopRouteIndices(s.id)) {
+      if (i === r.getNbStops() - 1) continue;
+      const x = orari.getServiceRouteInfo(r), verso = nomeF(r.stopId(r.getNbStops() - 1)), k = x.name + '>' + verso, v = vis.get(k);
+      if (v && v.id !== s.id && v.d <= d) continue;
+      const w = v && v.id === s.id ? v : { id: s.id, nome: x.name, tipo: x.type - 1, verso, fermata: s.name, d, ore: [] }; if (w !== v) vis.set(k, w);
+      for (let t = 0; t < r.getNbTrips(); t++) { const o = r.departureFrom(i, t); if (o >= min + passi(d) - 1) w.ore.push(o); }
+    }
+  }
+  return [...vis.values()].map(v => ({ ...v, d: Math.round(v.d * 1.3), piedi: passi(v.d), ore: [...new Set(v.ore)].sort((a, b) => a - b).slice(0, 3) })).filter(v => v.ore.length).sort((a, b) => a.d - b.d || a.ore[0] - b.ore[0]).slice(0, 40);
+}
+
+function pulisci(route) {
+  const t = [];
+  for (const l of route.legs) {
+    const via = l.route ? intermedie(l) : null;
+    if (l.route) {
+      const [ente, n, area, udr] = l.route.name.split('|');
+      t.push({ bus: 1, ente, n, area, udr, tipo: l.route.type - 1, da: l.from.name, a: l.to.name, via, m: via.m ?? metri(l.from.lat, l.from.lon, l.to.lat, l.to.lon), p: l.departureTime, r: l.arrivalTime, fa: [l.from.lat, l.from.lon], fb: [l.to.lat, l.to.lon] });
+    } else t.push({ min: l.duration ?? l.minTransferTime ?? 0, a: l.to.name });
+  }
+  return t;
+}
+function cerca({ da, a, min, verso, modi }) {
+  // senza fermate a portata di piedi si allarga la ricerca: l'ultimo tratto diventa in taxi
+  const cercaF = (p, n, r) => { for (const k of [r, 1.5, 4, 10, 25]) { const v = fermate.findStopsByLocation(p[2], p[3], n, k); if (v.length) return v; } return []; };
+  const A = cercaF(da, 60, .6), B = cercaF(a, 150, .5), tratto = d => d < 40 ? { min: 0 } : d > 1800 ? { taxi: 1, km: d * 1.35 / 1000, min: 5 + Math.round(d * 1.35 / 1000 * 1.8) } : { min: passi(d) };
+  if (!A.length || !B.length) return [];
+  // al massimo tre punti di partenza distinti: il motore collega da solo le fermate vicine a ciascuno
+  const S = []; for (const s of A) if (S.length < 3 && S.every(k => metri(k.lat, k.lon, s.lat, s.lon) > 180)) S.push(s);
+  const arrivi = new Set(B.map(s => s.id));
+  const inizio = verso === 'arrivo' ? Math.max(0, min - 300) : min, fine = verso === 'arrivo' ? min : min + 200, tutti = new Map();
+  for (const s of S) {
+    for (const cambi of [0, 1, 2, 4]) {
+      const res = router.rangeRoute(new RangeQuery.Builder().from(s.id).to(arrivi).departureTime(inizio).lastDepartureTime(fine).maxTransfers(cambi).minTransferTime(3).transportModes(new Set((modi || [0, 1, 2, 3]).map(x => x + 1))).build());
+      for (const r of res.routes()) {
+        const t = pulisci(r), b = t.filter(x => x.bus); if (!b.length) continue;
+        const i = t.indexOf(b[0]), j = t.lastIndexOf(b[b.length - 1]);
+        // i minuti a piedi iniziali e finali si contano dal luogo scelto, non dalla fermata usata per la ricerca
+        const w0 = metri(b[0].fa[0], b[0].fa[1], da[2], da[3]), X0 = tratto(w0), prima = X0.min;
+        const ult = b[b.length - 1]; const wf = metri(ult.fb[0], ult.fb[1], a[2], a[3]); const XF = tratto(wf), dopo = XF.min;
+        const parte = b[0].p - prima, arriva = ult.r + dopo;
+        if (parte < inizio || (verso === 'arrivo' && arriva > min)) continue;
+        const mezzo = t.slice(i, j + 1), km = (X0.km || 0) + (XF.km || 0), piedi = (X0.taxi ? 0 : prima) + (XF.taxi ? 0 : dopo) + mezzo.filter(x => !x.bus).reduce((n, x) => n + x.min, 0);
+        const v = { parte, arriva, durata: arriva - parte, cambi: b.length - 1, piedi, tratti: [...(prima ? [{ ...X0, a: b[0].da, q0: [da[2], da[3]], q1: b[0].fa }] : []), ...mezzo, ...(dopo ? [{ ...XF, a: a[0], fine: 1, q0: ult.fb, q1: [a[2], a[3]] }] : [])] };
+        v.costo = (verso === 'arrivo' ? (min - parte) : (arriva - min)) + v.durata * .35 + v.cambi * 9 + v.piedi * .8 + (km ? 15 + km * 4 : 0);
+        const k = b.map(x => x.ente + x.n + x.p).join(); if (!(tutti.get(k)?.costo <= v.costo)) tutti.set(k, v);
+      }
+    }
+  }
+  const l = [...tutti.values()].sort((x, y) => x.costo - y.costo), scelti = [];
+  for (const v of l) if (scelti.length < 4 && !scelti.some(s => s.parte >= v.parte && s.arriva <= v.arriva && s.cambi <= v.cambi && s.piedi <= v.piedi)) scelti.push(v);
+  return scelti;
+}
+// rete da disegnare: tratti fra fermate consecutive dei bus, tracciati di treni, metro e tram, fermate con nome
+function mappa() {
+  const vis = new Set(), bus = [], ferro = [], punti = new Map();
+  for (const v of perLinea().values()) for (const r of v.r) {
+    if (!r.getNbTrips()) continue; const f = Array.from({ length: r.getNbStops() }, (_, i) => fermate.findStopById(r.stopId(i)));
+    for (const s of f) { const k = punti.get(s.id); if (!k || v.tipo < k[3]) punti.set(s.id, [s.name, s.lat, s.lon, v.tipo, v.nome.split('|')[0]]); }
+    const chiave = v.nome + f.map(s => s.id).join(); if (v.tipo < 3) { if (!vis.has(chiave)) { vis.add(chiave); ferro.push([v.nome, v.tipo, f.flatMap(s => [s.lat, s.lon])]); } continue; }
+    for (let i = 1; i < f.length; i++) { const a = f[i - 1], b = f[i], k = a.id < b.id ? a.id + '-' + b.id : b.id + '-' + a.id; if (vis.has(k)) continue; vis.add(k); if (metri(a.lat, a.lon, b.lat, b.lon) < 6000) bus.push(a.lat, a.lon, b.lat, b.lon); }
+  }
+  // i treni diretti saltano le stazioni: si toglie il tratto lungo quando esiste gia' un percorso fermata per fermata
+  const vicini = new Map(), P = i => i.split(','), lung = (x, y) => { const p = P(x), q = P(y); return metri(+p[0], +p[1], +q[0], +q[1]); }, lega = (x, y, d) => { if (!vicini.has(x)) vicini.set(x, new Map()); vicini.get(x).set(y, d); };
+  for (const [, t, p] of ferro) if (t === 2) for (let i = 2; i < p.length; i += 2) { const x = p[i - 2] + ',' + p[i - 1], y = p[i] + ',' + p[i + 1]; if (x !== y) { const d = lung(x, y); lega(x, y, d); lega(y, x, d); } }
+  const archi = []; for (const [x, m] of vicini) for (const [y, d] of m) if (x < y) archi.push([d, x, y]); archi.sort((a, b) => b[0] - a[0]);
+  const treni = [];
+  for (const [d, x, y] of archi) {
+    vicini.get(x).delete(y); vicini.get(y).delete(x); const max = d * 1.3 + 600, dist = new Map([[x, 0]]), coda = [x]; let ok = false;
+    while (coda.length && !ok) { let k = 0; for (let i = 1; i < coda.length; i++) if (dist.get(coda[i]) < dist.get(coda[k])) k = i; const n = coda.splice(k, 1)[0]; if (n === y) { ok = true; break; } for (const [w, e] of vicini.get(n)) { const q = dist.get(n) + e; if (q <= max && !(dist.get(w) <= q)) { if (!dist.has(w)) coda.push(w); dist.set(w, q); } } }
+    if (!ok) { vicini.get(x).set(y, d); vicini.get(y).set(x, d); treni.push(['Trenitalia|Treno|', 2, [...P(x), ...P(y)].map(Number)]); }
+  }
+  return { bus: new Float32Array(bus), ferro: [...treni, ...ferro.filter(x => x[1] !== 2)], punti: [...punti.values()] };
+}
+onmessage = async e => {
+  const q = e.data; if ('base' in q) { base = q.base; return; }
+  try { await carica(q.giorno);
+    if (q.cosa) return postMessage({ id: q.id, dati: { linee, mappa, linea: () => linea(q.nome), vicino: () => vicino(q) }[q.cosa]() });
+    postMessage({ id: q.id, ok: 1, percorsi: q.da ? cerca(q) : [], metri: q.da ? Math.round(metri(q.da[2], q.da[3], q.a[2], q.a[3]) * 1.3) : 0 }); }
+  catch (err) { postMessage({ id: q.id, errore: String(err && err.message || err) }); }
+};

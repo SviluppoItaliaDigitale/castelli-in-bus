@@ -1,0 +1,55 @@
+{
+ "letto": "2026-12-26",
+ "fonte": "https://scioperi.mit.gov.it/scioperi",
+ "elenco": [
+  {
+   "dal": "2027-01-10",
+   "al": "2027-01-10",
+   "chi": "treni",
+   "aziende": "Personale RFI impianti manutenzione infrastrutture",
+   "ore": "24 ore",
+   "stato": "previsto"
+  },
+  {
+   "dal": "2027-01-19",
+   "al": "2027-01-20",
+   "chi": "bus",
+   "aziende": "Personale imprese che svolgono attività ferroviaria",
+   "ore": "Intera prestazione del 20/1",
+   "stato": "possibile"
+  },
+  {
+   "dal": "2027-01-19",
+   "al": "2027-01-20",
+   "chi": "treni",
+   "aziende": "Personale imprese che svolgono attività ferroviaria",
+   "ore": "24 ore: dalle 21.00 del 19/1 alle 20.59 del 20/1",
+   "stato": "previsto",
+   "fasce": "20/1, 06:00–09:00, 18:00–21:00"
+  },
+  {
+   "dal": "2027-02-01",
+   "al": "2027-02-01",
+   "chi": "bus",
+   "aziende": "Personale aziende attività ferroviarie, trasporto pubblico locale, marittimo ed aereo",
+   "ore": "4 ore con modalita' territoriali",
+   "stato": "possibile"
+  },
+  {
+   "dal": "2027-02-01",
+   "al": "2027-02-01",
+   "chi": "treni",
+   "aziende": "Personale aziende attività ferroviarie, trasporto pubblico locale, marittimo ed aereo",
+   "ore": "8 ore: dalle 9.00 alle 17.00",
+   "stato": "previsto"
+  },
+  {
+   "dal": "2027-02-12",
+   "al": "2027-02-12",
+   "chi": "treni",
+   "aziende": "Personale RFI struttura circolazione e orario area Roma (coa Roma), sala circolazione e reticolo territoriale",
+   "ore": "8 ore: dalle 9.01 alle 16.59",
+   "stato": "previsto"
+  }
+ ]
+}

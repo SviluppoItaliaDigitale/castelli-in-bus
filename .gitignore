@@ -1,0 +1,9 @@
+lavoro/
+node_modules/
+*.apk
+*.aab
+*.jks
+*.keystore
+.env
+android/local.properties
+www/dati/

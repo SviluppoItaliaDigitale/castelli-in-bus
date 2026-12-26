@@ -1,0 +1,1 @@
+{ "name": "castelli-in-bus", "version": "1.3.0", "private": true, "description": "App di viaggio per Castelli Romani, Roma e Lazio", "type": "module", "dependencies": { "minotor": "13.0.5" } }
