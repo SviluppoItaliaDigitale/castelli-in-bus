@@ -42,8 +42,46 @@ function luce() {
   const v = !$('v-percorso').hidden && $('g').value && $('o').value, [a, m, d] = (v ? $('g').value : iso(new Date())).split('-').map(Number), min = v ? $('o').value.split(':').reduce((h, x) => h * 60 + +x, 0) : adesso();
   const g = new Date(a, m - 1, d, 12), n = Math.round((g - new Date(a, 0, 1, 12)) / 864e5) + 1, r = Math.PI / 180, dec = -23.44 * Math.cos(2 * Math.PI / 365 * (n + 10)) * r, b = 2 * Math.PI * (n - 81) / 364, eq = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
   const arco = Math.acos((Math.sin(-.833 * r) - Math.sin(41.8 * r) * Math.sin(dec)) / (Math.cos(41.8 * r) * Math.cos(dec))) / r * 4, mezzo = 720 - 12.6 * 4 - eq - g.getTimezoneOffset(), alba = mezzo - arco, tram = mezzo + arco, c = document.querySelector('.scena').classList;
-  const sera = Math.abs(min - alba) < 30 || Math.abs(min - tram) < 30; c.toggle('sera', sera); c.toggle('notte', !sera && (min < alba || min > tram));
+  const sera = Math.abs(min - alba) < 30 || Math.abs(min - tram) < 30; c.toggle('sera', sera); c.toggle('notte', !sera && (min < alba || min > tram)); tempo(!v || ($('g').value === iso(new Date()) && Math.abs(min - adesso()) < 180));
 }
+// meteo di adesso nel disegno. Si chiedono sempre le stesse zone e si sceglie qui la piu' vicina alla partenza: il viaggio non esce dal telefono
+const ZONE = [[41.73, 12.67], [41.89, 12.49], [41.79, 12.25], [41.68, 12.78], [41.47, 12.9], [41.64, 13.35], [42.42, 12.1], [42.4, 12.86], [42.09, 11.8], [41.45, 12.62], [41.96, 12.8], [41.26, 13.6]];
+let meteo = null, fermo = 0, statoT = '';
+async function leggiMeteo() {
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ZONE.map(z => z[0])}&longitude=${ZONE.map(z => z[1])}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m&timezone=Europe%2FRome`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw 0;
+    meteo = (await r.json()).map((x, i) => ({ la: ZONE[i][0], lo: ZONE[i][1], t: x.current.temperature_2m, c: x.current.weather_code, v: x.current.wind_speed_10m, r: x.current.wind_gusts_10m }));
+  } catch { try { const m = await fetch('meteo.json').then(r => r.json()); meteo = Date.now() - new Date(m.ora) < 72e5 ? m.zone : null; } catch { meteo = null; } }
+  luce();
+}
+function tempo(vale) {
+  const S = document.querySelector('.scena'), da = scelta.da ? [scelta.da[2], scelta.da[3]] : ZONE[0], m = vale && meteo ? meteo.reduce((a, b) => dist(...da, b.la, b.lo) < dist(...da, a.la, a.lo) ? b : a) : null, B = $('gradi'); B.hidden = !m;
+  const c = m ? m.c : -1, neve = [71, 73, 75, 77, 85, 86].includes(c), lampi = c >= 95, pioggia = lampi ? 3 : { 51: 1, 53: 1, 55: 1, 56: 1, 57: 1, 61: 1, 63: 2, 65: 3, 66: 1, 67: 3, 80: 1, 81: 2, 82: 3 }[c] || 0, nebbia = c === 45 || c === 48, vento = !!m && (m.v >= 25 || m.r >= 45);
+  S.dataset.cielo = !m ? '' : c < 2 ? 'sole' : c === 2 ? 'poche' : lampi || pioggia > 1 ? 'nero' : 'grigio'; S.classList.toggle('neve', neve); S.classList.toggle('nebbia', nebbia); S.style.setProperty('--giro', Math.max(14, 90 - (m?.v || 0) * 1.6) + 's');
+  if (m) { const u = (n, k) => Math.round(n).toLocaleString(LOC, { style: 'unit', unit: k }), notte = S.classList.contains('notte'); B.textContent = `${lampi ? '⛈️' : neve ? '🌨️' : pioggia ? '🌧️' : nebbia ? '🌫️' : c === 3 ? '☁️' : notte ? '🌙' : c === 2 ? '⛅' : '☀️'} ${u(m.t, 'celsius')}${vento ? ` 💨 ${u(m.v, 'kilometer-per-hour')}` : ''}`; }
+  anima(pioggia, neve, vento, lampi, m?.v || 0);
+}
+// pioggia, neve, foglie al vento e lampi, disegnati sopra la scena
+function anima(pioggia, neve, vento, lampi, forza) {
+  const st = [pioggia, neve, vento, lampi, Math.round(forza / 8)].join(), C = $('tempo'), x = C.getContext('2d'); if (st === statoT && C.width) return; statoT = st; cancelAnimationFrame(fermo);
+  const q = Math.min(2, devicePixelRatio || 1), W = C.clientWidth, H = 176; C.width = W * q; C.height = H * q; x.scale(q, q); if (!pioggia && !neve && !vento) return;
+  const caso = (a, b) => a + Math.random() * (b - a), tilt = Math.min(1.1, forza / 45), nuovo = n => Array.from({ length: Math.round(n * W / 360) }, () => ({ x: caso(-60, W), y: caso(-10, H), k: caso(.6, 1.2), f: caso(0, 6.3) }));
+  const G = nuovo([0, 45, 90, 150][pioggia]), N = nuovo(neve ? 70 : 0), F = nuovo(vento ? 11 : 0), A = nuovo(vento ? 6 : 0), LEAF = ['#c98a2b', '#a65a2a', '#7f9a3c']; let prima = 0, lampo = 0, prossimo = 2500, saetta = null;
+  const giro = (o, l = 60) => { if (o.y > H + 6 || o.x > W + l) { o.x = caso(-l, W); o.y = -8; if (tilt > .5 && Math.random() < .5) { o.x = -l; o.y = caso(-8, H); } } };
+  const disegna = (t, dt) => {
+    x.clearRect(0, 0, W, H); x.lineCap = 'round';
+    if (pioggia) { x.strokeStyle = 'rgba(214,232,250,.62)'; x.lineWidth = pioggia > 2 ? 1.3 : 1; x.beginPath(); for (const o of G) { o.y += dt * .42 * o.k; o.x += dt * .42 * o.k * tilt; giro(o); const l = (5 + pioggia * 2.5) * o.k; x.moveTo(o.x, o.y); x.lineTo(o.x - l * tilt, o.y - l); if (o.y > 154 && o.k > .95) { x.moveTo(o.x - 3, 170); x.lineTo(o.x + 3, 170); } } x.stroke(); }
+    if (neve) { x.fillStyle = '#fff'; for (const o of N) { o.y += dt * .035 * o.k; o.x += dt * (.03 * tilt + .012 * Math.sin(t / 700 + o.f)); giro(o); x.beginPath(); x.arc(o.x, o.y, 1.7 * o.k, 0, 7); x.fill(); } }
+    if (vento) {
+      x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 1.4; for (const o of A) { o.x += dt * .3 * o.k; if (o.x > W + 90) { o.x = -90; o.y = caso(8, 130); } const y = o.y % 130 + 6; x.beginPath(); x.moveTo(o.x - 70, y); x.bezierCurveTo(o.x - 45, y - 5, o.x - 25, y + 5, o.x, y); x.arc(o.x, y - 4, 4, 1.57, -2.2, true); x.stroke(); }
+      F.forEach((o, i) => { o.x += dt * .17 * o.k; o.y += dt * (.012 + .05 * Math.sin(t / 420 + o.f)); if (o.x > W + 12) { o.x = -12; o.y = caso(30, 150); } o.y = Math.min(166, Math.max(12, o.y)); x.save(); x.translate(o.x, o.y); x.rotate(t / 260 * o.k + o.f); x.fillStyle = LEAF[i % 3]; x.beginPath(); x.ellipse(0, 0, 4.2, 1.9, 0, 0, 7); x.fill(); x.restore(); });
+    }
+    if (lampi) { if (t > prossimo) { lampo = 1; prossimo = t + caso(5000, 9000); let a = caso(W * .15, W * .85), y = 14; saetta = [[a, y]]; while (y < 80) { a += caso(-13, 13); y += caso(8, 15); saetta.push([a, y]); } } if (lampo > 0) { x.fillStyle = `rgba(235,240,255,${.22 * lampo})`; x.fillRect(0, 0, W, H); x.strokeStyle = `rgba(255,246,190,${lampo})`; x.lineWidth = 2.4; x.beginPath(); saetta.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.stroke(); lampo -= dt / 650; } }
+  };
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return disegna(0, 0);
+  const passo = t => { if (!document.hidden && scrollY < 330) disegna(t, Math.min(40, t - prima || 16)); prima = t; fermo = requestAnimationFrame(passo); }; fermo = requestAnimationFrame(passo);
+}
+addEventListener('resize', () => { statoT = ''; if (meteo) luce(); });
 let giro = 0;
 function scenari(l) {
   clearInterval(giro); l = l.filter((x, i) => x && x !== l[i - 1]); if (!l.length) l = ['castelli'];
@@ -377,6 +415,7 @@ async function scegliBase() {
   catch { if (mem.get('base') && !locale.includes(iso(new Date()))) base = mem.get('base'); }
   motore.postMessage({ base }); return base;
 }
+leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 9e5);
 (async () => {
   try {
     const B = await scegliBase(), leggi = async f => { const n = B + f; let c = null; try { c = B && await caches.open('orari'); } catch {} try { const r = await fetch(n, { cache: 'no-cache' }); if (!r.ok) throw 0; if (c) await c.put(n, r.clone()); return r.json(); } catch (e) { const v = c && await c.match(n); if (v) return v.json(); throw e; } };
