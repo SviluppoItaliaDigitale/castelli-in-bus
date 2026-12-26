@@ -20,8 +20,11 @@ zona() {
   then echo "zona $Z pronta"; else echo "zona $Z saltata"; tail -n 5 "$D/zona-$Z.log" || true; rm -f "$D/zona-$Z.zip" "$D/zone/dati/$Z-"*; fi
 }
 if [ -z "${SOLO_LAZIO:-}" ]; then
+  read -r -a ZZ < <(python3 -c 'import json; print(*json.load(open("strumenti/fonti.json", encoding="utf8"))["zone"])')
   # due alla volta solo se c'e' memoria per farlo (almeno 12 GB), altrimenti una dopo l'altra
-  if [ "$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo)" -ge 12 ]; then (zona no; zona sa; zona su) & (zona ne; zona ce) & wait; else for Z in no ne ce su sa; do zona "$Z"; done; fi
+  if [ "$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo)" -ge 12 ]; then
+    ( for ((i = 0; i < ${#ZZ[@]}; i += 2)); do zona "${ZZ[i]}"; done ) & ( for ((i = 1; i < ${#ZZ[@]}; i += 2)); do zona "${ZZ[i]}"; done ) & wait
+  else for Z in "${ZZ[@]}"; do zona "$Z"; done; fi
 fi
 python3 strumenti/zone.py "$D" "$D/zone"
 # dati di contorno: se uno di questi non riesce resta il file di prima e gli orari si aggiornano lo stesso

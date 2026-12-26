@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Scarica gli orari pubblici: UdR Astral (pagine ufficiali), Roma Servizi per la Mobilita', Cotral e Trenitalia (BusOne via Transitous).
-Uso: scarica.py cartella"""
+"""Scarica gli orari pubblici: UdR Astral (pagine ufficiali), Roma Servizi per la Mobilita', Cotral e Trenitalia (BusOne via Transitous) e,
+per il resto d'Italia, le fonti elencate in fonti.json (Transitous, BusOne, siti delle aziende). Uso: scarica.py cartella"""
 import json, os, re, sys, time, urllib.request
 D = sys.argv[1]; os.makedirs(D, exist_ok=True); UA = {'User-Agent': 'muoviamoci-in-coincidenza (aggiornamento orari, uso non commerciale)'}
+# BusOne chiede di dire chi legge i suoi archivi e per quale uso: app gratuita, uso non commerciale
+BUSONE = {'X-BusOne-Client': 'Muoviamoci in coincidenza, app gratuita (github.com/SviluppoItaliaDigitale/castelli-in-bus)', 'X-BusOne-Use': 'personal'}
 def prendi(u):
     for i in range(3):
-        try: return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=180).read()
+        try: return urllib.request.urlopen(urllib.request.Request(u, headers={**UA, **(BUSONE if 'busone.app' in u else {})}), timeout=180).read()
         except Exception as e:
             if i == 2: raise
             time.sleep(10)
@@ -30,11 +32,13 @@ try:  # Italo: orari ufficiali del Punto di accesso nazionale convertiti da Clé
     if b[:2] == b'PK': open(f'{D}/italo.zip', 'wb').write(b); print('Italo', len(b))
 except Exception as e: print('Italo non disponibile:', e)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-LOCALI = [] if os.environ.get('SOLO_LAZIO') else ['it_' + f for v in json.loads(re.search(r'^ZONE = (\{.*?\})$', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'prepara_gtfs.py')).read(), re.S | re.M)[1].replace("'", '"')).values() for f in v]
+FONTI = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonti.json'), encoding='utf8'))
+LOCALI = [] if os.environ.get('SOLO_LAZIO') else [f if f.startswith('bo_') or f in FONTI['dirette'] else 'it_' + f for v in FONTI['zone'].values() for f in v]
 for x in ['eu_flixbus', 'eu_blablacar-bus', 'it_Toscana-Toremar', 'it_Sardegna-Ferries-Collegamenti-isole-minori'] + LOCALI:
     try:
-        b = prendi(f'https://api.transitous.org/gtfs/{x}.gtfs.zip')
+        b = prendi(FONTI['dirette'].get(x) or (f'https://proxy.busone.app/{x[3:]}/gtfs.zip' if x.startswith('bo_') else f'https://api.transitous.org/gtfs/{x}.gtfs.zip'))
         if b[:2] == b'PK': open(f'{D}/{x}.zip', 'wb').write(b); print(x, len(b))
+        else: print(x, 'non disponibile: il file ricevuto non e\' uno zip')
     except Exception as e: print(x, 'non disponibile:', e)
 # navi per Ponza e Ventotene: le prossime corse dal servizio che alimenta la pagina iniziale di laziomar.it, una lettura al giorno
 try:

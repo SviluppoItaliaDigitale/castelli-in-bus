@@ -43,7 +43,7 @@ out = {}
 for n in fermate(f'{D}/unito.zip', lambda p: p in ('T', 'I')):
     i = cerca(n, True)
     if i: out[n] = i
-z = f'{D}/zona-no.zip'
+z = f'{D}/zona-lo.zip'
 if os.path.exists(z):
     with zipfile.ZipFile(z) as Z: pre = {x['route_id'].split(':')[0] for x in csv.DictReader(io.TextIOWrapper(Z.open('routes.txt'), 'utf8')) if x['route_short_name'].startswith('Trenord|')}
     for n in fermate(z, lambda p: p in pre):

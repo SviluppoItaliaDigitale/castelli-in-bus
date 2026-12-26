@@ -8,7 +8,7 @@ def fermate(f, ok):
     usate = {x[3] for x in L('stop_times.txt') if ok(x[3])}
     return [x for x in list(L('stops.txt'))[1:] if x[0] in usate]
 for x in fermate(f'{D}/unito.zip', lambda i: i[0] in 'ARCF'): celle[cella(float(x[2]), float(x[3]))][''] += 1
-for k in ('no', 'ne', 'ce', 'su', 'sa'):
+for k in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonti.json'), encoding='utf8'))['zone']:
     f = f'{D}/zona-{k}.zip'
     if not os.path.exists(f): continue
     E = json.load(open(f + '.etichette.json')); g = {}; out = []
