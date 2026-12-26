@@ -8,3 +8,4 @@ node_modules/
 android/local.properties
 www/dati/
 __pycache__/
+www/luoghi-??.json

@@ -59,11 +59,14 @@ out += [[n, t, la, lo] for n, la, lo, t in json.load(open(QUI + '/posti.json'))]
 for i, n, la, lo in r.values():
     la, lo = float(la), float(lo)
     if len(n.strip()) < 2 or not corse[i]: continue
+    if i[0] in 'IZ': continue
     e = {'A': 'Astral', 'R': 'Roma', 'C': 'Cotral', 'F': 'Treno', 'T': 'Treno', 'X': 'FlixBus', 'B': 'BlaBlaCar Bus', 'M': 'Porto'}[i[0]]; n = n if e != 'Roma' or n != n.upper() else bello(n)
     for x in g.setdefault((n, e), []):
         if abs(x[0]-la) + abs(x[1]-lo) < .004: break
     else: g[n, e].append((la, lo))
 for (n, e), v in sorted(g.items()): out += [[n, e, la, lo] for la, lo in v]
+# citta' e paesi del resto d'Italia. Posizioni da Overture Maps Foundation e OpenStreetMap (ODbL)
+out += [[n, 'Centri' if g else 'Paese', la, lo] for n, la, lo, g in json.load(open(QUI + '/italia.json'))]
 open(sys.argv[2], 'w').write('[\n' + ',\n'.join(json.dumps(x, ensure_ascii=False) for x in out) + '\n]'); print(len(out))
 
 # controllo: ogni comune del Lazio deve essere trovabile

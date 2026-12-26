@@ -3,12 +3,84 @@
  "fonte": "https://scioperi.mit.gov.it/scioperi",
  "elenco": [
   {
+   "dal": "2027-01-08",
+   "al": "2027-01-08",
+   "chi": "bus",
+   "aziende": "Personale GEST servizio tranvia di Firenze",
+   "ore": "24 ore",
+   "stato": "previsto",
+   "ente": [
+    "Tramvia Firenze"
+   ],
+   "fuori": true
+  },
+  {
+   "dal": "2027-01-08",
+   "al": "2027-01-08",
+   "chi": "bus",
+   "aziende": "Personale AMT di Genova",
+   "ore": "24 ore",
+   "stato": "previsto",
+   "ente": [
+    "AMT Genova"
+   ],
+   "fuori": true
+  },
+  {
+   "dal": "2027-01-08",
+   "al": "2027-01-08",
+   "chi": "bus",
+   "aziende": "Personale autolinee Toscane bacino extraurbano di Firenze",
+   "ore": "24 ore",
+   "stato": "previsto",
+   "ente": [
+    "Autolinee Toscane"
+   ],
+   "fuori": true
+  },
+  {
+   "dal": "2027-01-10",
+   "al": "2027-01-10",
+   "chi": "bus",
+   "aziende": "Personale AMAT di Palermo",
+   "ore": "8 ore: dalle 9.30 alle 17.30",
+   "stato": "previsto",
+   "ente": [
+    "AMAT Palermo"
+   ],
+   "fuori": true
+  },
+  {
    "dal": "2027-01-10",
    "al": "2027-01-10",
    "chi": "treni",
    "aziende": "Personale RFI impianti manutenzione infrastrutture",
    "ore": "24 ore",
    "stato": "previsto"
+  },
+  {
+   "dal": "2027-01-15",
+   "al": "2027-01-15",
+   "chi": "bus",
+   "aziende": "Personale ANM di Napoli",
+   "ore": "4 ore: dalle 11.00 alle 15.00",
+   "stato": "previsto",
+   "ente": [
+    "ANM Napoli"
+   ],
+   "fuori": true
+  },
+  {
+   "dal": "2027-01-16",
+   "al": "2027-01-16",
+   "chi": "bus",
+   "aziende": "Personale ARST regione Sardegna",
+   "ore": "4 ore varie modalita'",
+   "stato": "previsto",
+   "ente": [
+    "ARST"
+   ],
+   "fuori": true
   },
   {
    "dal": "2027-01-19",
@@ -46,10 +118,23 @@
   {
    "dal": "2027-02-12",
    "al": "2027-02-12",
+   "chi": "bus",
+   "aziende": "Personale divisione trasporto ferroviario soc. EAV di Napoli",
+   "ore": "4 ore: dalle 19.30 alle 23.30",
+   "stato": "previsto",
+   "ente": [
+    "EAV"
+   ],
+   "fuori": true
+  },
+  {
+   "dal": "2027-02-12",
+   "al": "2027-02-12",
    "chi": "treni",
    "aziende": "Personale RFI struttura circolazione e orario area Roma (coa Roma), sala circolazione e reticolo territoriale",
    "ore": "8 ore: dalle 9.01 alle 16.59",
-   "stato": "previsto"
+   "stato": "previsto",
+   "lazio": true
   }
  ]
 }

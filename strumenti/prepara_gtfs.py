@@ -3,7 +3,18 @@
 Aggiunge Cotral, ferrovie Cotral e treni regionali del Lazio (GTFS BusOne distribuiti da Transitous, solo uso non commerciale).
 Uso: prepara_gtfs.py cartella_con_udr-N.json roma.zip uscita.zip AAAAMMGG AAAAMMGG  (primo e ultimo giorno; gli altri zip stanno accanto a roma.zip)."""
 import csv, io, json, re, sys, zipfile, datetime as dt
-udr, roma, out, d1, d2 = sys.argv[1:6]
+udr, roma, out, d1, d2 = sys.argv[1:6]; zona = sys.argv[6] if len(sys.argv) > 6 else ''
+# con una zona (no, ne, ce, su, sa) si prepara il resto d'Italia: treni, bus a lunga percorrenza e navi di tutti, piu' i mezzi locali di quella zona
+ZONE = {'no': ['Piemonte-Gruppo-Torinese-Trasporti', 'Piemonte-GrandaBus', 'Piemonte-Bus', 'Liguria-Genova', 'Lombardia-ATM', 'Lombardia-Trenord', 'Lombardia-Autolinee-Varesine'],
+        'ne': ['Bolzano-STA', 'Trentino-Trasporti', 'Veneto-Venezia-Bus', 'Veneto-Venezia-Ferries', 'Veneto-ATV-Verona', 'Veneto-Busitalia', 'Emilia-Romagna-TPER-Bologna', 'Emilia-Romagna-TPER-Ferrara', 'Emilia-Romagna-TEP-Parma', 'Emilia-Romagna-START-Romagna', 'Emilia-Romagna-TPER-BLQ-Airport'],
+        'ce': ['Toscana-AT', 'Toscana-GEST', 'Toscana-TFT'],
+        'su': ['Campania-ANM', 'Campania-EAV', 'Puglia-Bari', 'Puglia-Brindisi', 'Puglia-Brindisi-Extraurbano', 'Puglia-Brindisi-Francavilla', 'Puglia-Brindisi-Ostuni', 'Puglia-Lecce', 'Calabria-CORE', 'Sicilia-Palermo-AMAT', 'Sicilia-Catania-AMTS', 'Sicilia-Messina-ATM', 'Sicilia-FCE-Circumetnea', 'Sicilia-intercity-coaches'],
+        'sa': ['Sardegna-ARST', 'Sardegna-CTM', 'Sardegna-ATP-Sassari', 'Sardegna-ATP-Nuoro', 'Sardegna-ASPO-Olbia', 'Sardegna-Contributate']}
+NOMI = {'Piemonte-Gruppo-Torinese-Trasporti': 'GTT Torino', 'Liguria-Genova': 'AMT Genova', 'Lombardia-ATM': 'ATM Milano', 'Lombardia-Trenord': 'Trenord', 'Veneto-Venezia-Bus': 'ACTV Venezia', 'Veneto-Venezia-Ferries': 'ACTV Venezia', 'Veneto-ATV-Verona': 'ATV Verona', 'Veneto-Busitalia': 'Busitalia Veneto', 'Emilia-Romagna-TPER-Bologna': 'TPER', 'Emilia-Romagna-TPER-Ferrara': 'TPER', 'Emilia-Romagna-TEP-Parma': 'TEP Parma', 'Emilia-Romagna-START-Romagna': 'Start Romagna', 'Emilia-Romagna-TPER-BLQ-Airport': 'Marconi Express', 'Bolzano-STA': 'Alto Adige Mobilità', 'Trentino-Trasporti': 'Trentino Trasporti', 'Toscana-AT': 'Autolinee Toscane', 'Toscana-GEST': 'Tramvia Firenze', 'Toscana-TFT': 'TFT', 'Campania-ANM': 'ANM Napoli', 'Campania-EAV': 'EAV', 'Puglia-Bari': 'AMTAB Bari', 'Puglia-Brindisi': 'STP Brindisi', 'Puglia-Brindisi-Extraurbano': 'STP Brindisi', 'Puglia-Brindisi-Francavilla': 'STP Brindisi', 'Puglia-Brindisi-Ostuni': 'STP Brindisi', 'Puglia-Lecce': 'SGM Lecce', 'Sicilia-Palermo-AMAT': 'AMAT Palermo', 'Sicilia-Catania-AMTS': 'AMTS Catania', 'Sicilia-Messina-ATM': 'ATM Messina', 'Sicilia-FCE-Circumetnea': 'Circumetnea', 'Sardegna-ARST': 'ARST', 'Sardegna-CTM': 'CTM Cagliari', 'Sardegna-ATP-Sassari': 'ATP Sassari', 'Sardegna-ATP-Nuoro': 'ATP Nuoro', 'Sardegna-ASPO-Olbia': 'ASPO Olbia'}
+if zona:  # niente Roma: al suo posto un archivio vuoto
+    roma = out + '.vuoto'
+    with zipfile.ZipFile(roma, 'w') as v:
+        for n, h in {'agency': 'agency_id,agency_name', 'calendar_dates': 'service_id,date,exception_type', 'routes': 'route_id,agency_id,route_short_name,route_long_name,route_type', 'trips': 'route_id,service_id,trip_id', 'stops': 'stop_id,stop_name,stop_lat,stop_lon', 'stop_times': 'trip_id,arrival_time,departure_time,stop_id,stop_sequence'}.items(): v.writestr(n + '.txt', h + '\n')
 g = dt.datetime.strptime(d1, '%Y%m%d'); fine = dt.datetime.strptime(d2, '%Y%m%d'); giorni = []
 while g <= fine: giorni.append(g.strftime('%Y%m%d')); g += dt.timedelta(1)
 S = set(giorni)
@@ -13,7 +24,7 @@ def pulisci(n):
     n = re.sub(r'\s*;\s*-?\s*', ', ', n); return re.sub(r'\s+', ' ', n).strip(' ,')
 stops, routes, trips, times, cal = {}, {}, [], [], []
 import glob
-udrs = sorted(int(re.search(r'udr-(\d+)', f)[1]) for f in glob.glob(udr + '/udr-*.json'))
+udrs = [] if zona else sorted(int(re.search(r'udr-(\d+)', f)[1]) for f in glob.glob(udr + '/udr-*.json'))
 for u, pi, x in [(u, f'{u}_{i}', x) for u in udrs for i, x in enumerate(json.load(open(f'{udr}/udr-{u}.json')))]:
     A = 'A:' if u == 4 else f'A{u}:'
     p = x['periodo']; att = {}
@@ -36,12 +47,14 @@ for u, pi, x in [(u, f'{u}_{i}', x) for u in udrs for i, x in enumerate(json.loa
                 times += [(tid, hms(m), hms(m), A + x['fermate'][s][0], n) for n, (s, m) in enumerate(r)]
 nA = len(trips)
 import os
-dove = os.path.dirname(roma); GG = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday']
+dove = udr; GG = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday']
 def minusc(n): return re.sub(r"(^|[\s'.(/-])([a-zà-ù])", lambda k: k[1] + k[2].upper(), n.lower())
 LAZIO, ITALIA = (41.15, 42.95, 11.3, 14.1), (35.4, 47.2, 6.6, 18.7)  # latitudine e longitudine minime e massime
 ieri = (dt.datetime.strptime(giorni[0], '%Y%m%d') - dt.timedelta(1)).strftime('%Y%m%d'); domani = lambda d: (dt.datetime.strptime(d, '%Y%m%d') + dt.timedelta(1)).strftime('%Y%m%d')
 minuti = lambda t: (lambda x: int(x[0]) * 60 + int(x[1]))(t.split(':'))
-def altro(f, pre, scegli, nomef, box=LAZIO, italiana=lambda q: True, fuso=None):
+def tipo(t):
+    t = int(t or 3); return str({11: 3, 5: 0, 6: 0, 7: 0, 12: 0}.get(t, 2 if 100 <= t < 200 else 3 if 200 <= t < 300 or 700 <= t < 900 else 1 if 400 <= t < 700 else 0 if 900 <= t < 1000 else 4 if 1000 <= t < 1300 else 0 if t >= 1300 else t))
+def altro(f, pre, scegli, nomef, box=LAZIO, italiana=lambda q: True, fuso=None, intero=False):
     f = os.path.join(dove, f)
     if not os.path.exists(f): print(f, 'manca'); return
     z = zipfile.ZipFile(f); L = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig')); att = {}; utili = [ieri] + giorni; U = set(utili); agg = 0
@@ -58,17 +71,17 @@ def altro(f, pre, scegli, nomef, box=LAZIO, italiana=lambda q: True, fuso=None):
             if c['date'] in U: (set.add if c['exception_type'] == '1' else set.discard)(att.setdefault(c['service_id'], set()), c['date'])
     ok = {}
     for q in L('stops.txt'):
-        if not q['stop_lat'] or not italiana(q): continue
-        la, lo = float(q['stop_lat']), float(q['stop_lon']); b = q['stop_id'].split(':')[0]
+        if not q['stop_lat'] or not italiana(q) or q.get('location_type') not in (None, '', '0'): continue
+        la, lo = float(q['stop_lat']), float(q['stop_lon']); b = q['stop_id'].replace(':', '_') if intero else q['stop_id'].split(':')[0]
         if box[0] < la < box[1] and box[2] < lo < box[3]: ok[q['stop_id']] = b; stops.setdefault(pre + b, (nomef(q['stop_name']), la, lo))
-    R = {x['route_id']: x for x in L('routes.txt')}; T = {t['trip_id']: t for t in L('trips.txt') if att.get(t['service_id'])}; seq = {}
+    AG = {a.get('agency_id', ''): a['agency_name'] for a in L('agency.txt')}; R = {x['route_id']: {**x, 'ag': AG.get(x.get('agency_id', ''), '')} for x in L('routes.txt')}; T = {t['trip_id']: t for t in L('trips.txt') if att.get(t['service_id'])}; seq = {}
     for t in L('stop_times.txt'):
         if t['trip_id'] in T and t['stop_id'] in ok and (t['arrival_time'] or t['departure_time']): seq.setdefault(t['trip_id'], []).append((int(t['stop_sequence']), minuti(t['arrival_time'] or t['departure_time']) + agg, minuti(t['departure_time'] or t['arrival_time']) + agg, pre + ok[t['stop_id']]))
     usati = {}; n = 0
     for i, v in seq.items():
         v.sort(); e = scegli(R[T[i]['route_id']], T[i], v); s = T[i]['service_id']
         if len(v) < 2 or not e: continue
-        rid = pre + e; routes[rid] = ('ROMA', e, e, R[T[i]['route_id']]['route_type'])
+        rid = pre + e; routes[rid] = ('ROMA', e, e, tipo(R[T[i]['route_id']]['route_type']))
         if att[s] & S:
             trips.append((rid, pre + s, pre + i)); usati[pre + s] = att[s] & S; n += 1; times.extend((pre + i, hms(a), hms(b), q, k) for k, (_, a, b, q) in enumerate(v))
         # corse che passano la mezzanotte: le fermate dopo le 24 valgono anche nel giorno dopo
@@ -81,10 +94,18 @@ TIPI = {'FR': 'Frecciarossa', 'FA': 'Frecciargento', 'FB': 'Frecciabianca', 'IC'
 def treno(x, t, v):
     leo = len(v) == 2 and {v[0][3], v[1][3]} == {'T:08412', 'T:08409'}
     return 'Trenitalia|' + ('Leonardo Express' if leo else TIPI.get(x['route_short_name'], 'Treno')) + '|' + minusc(t['trip_headsign'])
-altro('it_Lazio-Cotral.zip', 'C:', lambda x, t, v: 'Cotral|Cotral|' + x['route_long_name'].split(' # ')[0].replace(' (Comune)', ''), cotral)
-altro('it_Lazio-Cotral-Ferrovie.zip', 'F:', lambda x, t, v: 'Cotral|' + {'ROMALIDO': 'Metromare'}.get(x['route_short_name'], 'Treno') + '|' + ('Roma Porta San Paolo - Lido' if x['route_short_name'] == 'ROMALIDO' else x['route_long_name']), lambda n: n)
+if not zona: altro('it_Lazio-Cotral.zip', 'C:', lambda x, t, v: 'Cotral|Cotral|' + x['route_long_name'].split(' # ')[0].replace(' (Comune)', ''), cotral)
+if not zona: altro('it_Lazio-Cotral-Ferrovie.zip', 'F:', lambda x, t, v: 'Cotral|' + {'ROMALIDO': 'Metromare'}.get(x['route_short_name'], 'Treno') + '|' + ('Roma Porta San Paolo - Lido' if x['route_short_name'] == 'ROMALIDO' else x['route_long_name']), lambda n: n)
 altro('it_trenitalia.zip', 'T:', treno, lambda n: 'Stazione ' + minusc(n), ITALIA)
+altro('italo.zip', 'I:', lambda x, t, v: 'Italo|' + ('Italo' if x['route_type'] == '2' else 'ItaloBus') + '|' + (t.get('trip_headsign') or stops[v[-1][3]][0]), lambda n: n, ITALIA, intero=True)
 IT = lambda q: q.get('stop_timezone') == 'Europe/Rome'
+netto = lambda n: re.sub(r'\s+', ' ', (n or '').replace('|', ' ')).strip()
+def locale(f):
+    return lambda x, t, v: netto(NOMI.get(f) or minusc(x['ag'])[:28] or f) + '|' + (netto(x['route_short_name'])[:14] or netto(x['route_long_name'])[:26] or 'Linea') + '|' + (netto(t.get('trip_headsign')) or netto(x['route_long_name']) or stops[v[-1][3]][0])[:60] + '|z'
+etichette = {}
+for k, f in enumerate(ZONE.get(zona, [])):
+    pre = f'Z{zona}{k}:'; etichette[pre] = NOMI.get(f, ''); altro(f'it_{f}.zip', pre, locale(f), lambda n: minusc(n) if n == n.upper() and len(n) > 4 else n.strip(), ITALIA, intero=True)
+if zona: json.dump(etichette, open(out + '.etichette.json', 'w'), ensure_ascii=False)
 INGLESE = [('Rome', 'Roma'), ('Naples', 'Napoli'), ('Milan', 'Milano'), ('Florence', 'Firenze'), ('Venice', 'Venezia'), ('Turin', 'Torino'), ('Genoa', 'Genova'), ('Padua', 'Padova'), ('Syracuse', 'Siracusa'), ('Mantua', 'Mantova'), ('Trent', 'Trento'), ('Leghorn', 'Livorno'), ('Bus [Ss]tation', 'autostazione'), ('[Tt]rain [Ss]tation', 'stazione'), ('Central [Ss]tation', 'stazione centrale'), ('Airport', 'aeroporto'), ('Bus [Ss]top', 'fermata'), ('City [Cc]ent(?:er|re)', 'centro')]
 def italiano(n):
     for a, b in INGLESE: n = re.sub(r'\b' + a + r'\b', b, n)

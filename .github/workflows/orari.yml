@@ -1,8 +1,10 @@
-# Ogni notte scarica gli orari, aggiorna i file dell'app e li mette online con GitHub Pages.
+# Ogni notte rilegge tutti i dati (orari, navi, luoghi, carburanti, scioperi, bus per gli aeroporti), aggiorna i file dell'app e li mette online con GitHub Pages.
+# Parte due volte: la seconda serve solo se la prima non e' riuscita, cosi' i dati si aggiornano almeno una volta al giorno.
 name: Aggiorna orari
 on:
   schedule:
     - cron: '20 1 * * *'
+    - cron: '20 5 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -15,22 +17,60 @@ concurrency:
 jobs:
   prepara:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      fatto: ${{ steps.oggi.outputs.fatto }}
+    env:
+      EVENTO: ${{ github.event_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
+      - name: Già aggiornato oggi?
+        id: oggi
+        run: |
+          G=$(curl -sf --max-time 30 https://sviluppoitaliadigitale.github.io/castelli-in-bus/dati/aggiornato.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["giorno"])' 2>/dev/null || true)
+          if [ "$EVENTO" = schedule ] && [ "$G" = "$(TZ=Europe/Rome date +%F)" ]; then echo "fatto=1" >> "$GITHUB_OUTPUT"; echo "Dati di oggi già online: non serve rifare."; fi
+      - name: Tiene attivo l'aggiornamento automatico
+        # GitHub spegne i lavori programmati dopo 60 giorni senza modifiche al repository: riattivarlo ogni notte lo evita
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/orari.yml/enable" || true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.oggi.outputs.fatto != '1'
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: steps.oggi.outputs.fatto != '1'
         with:
           node-version: 24
-      - run: npm ci --ignore-scripts
-      - name: Scarica e prepara gli orari
+      - name: Versione dei luoghi di Overture
+        if: steps.oggi.outputs.fatto != '1'
+        id: ov
+        run: echo "v=$(curl -sf --max-time 30 https://stac.overturemaps.org/catalog.json | python3 -c 'import json,re,sys; print(re.sub(r"[^0-9.-]", "", json.load(sys.stdin)["latest"]))' || echo nessuna)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.oggi.outputs.fatto != '1'
+        with:
+          path: lavoro/overture
+          key: overture-2-${{ steps.ov.outputs.v }}
+      - name: Programmi che servono
+        if: steps.oggi.outputs.fatto != '1'
+        run: |
+          npm ci --ignore-scripts
+          # in un ambiente Python separato, cosi' non dipende da come e' fatto il computer di GitHub; se non riesce si prova nel profilo dell'utente
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install --quiet overturemaps==2.2.0 shapely==2.2.0 && echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH" \
+            || pip install --quiet --user --break-system-packages overturemaps==2.2.0 shapely==2.2.0 \
+            || echo "senza Overture e shapely i luoghi restano quelli di prima"
+      - name: Scarica e prepara tutti i dati
+        if: steps.oggi.outputs.fatto != '1'
         run: bash strumenti/aggiorna.sh
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        if: steps.oggi.outputs.fatto != '1'
         with:
           path: www
   pubblica:
     needs: prepara
+    if: needs.prepara.outputs.fatto != '1'
     runs-on: ubuntu-latest
     permissions:
       pages: write

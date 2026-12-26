@@ -25,7 +25,13 @@ for nome, u in {'roma.zip': 'https://romamobilita.it/sites/default/files/rome_st
     open(f'{D}/{nome}', 'wb').write(b); print(nome, len(b))
 
 # facoltativi: se uno manca la app resta aggiornata senza quel servizio
-for x in ('eu_flixbus', 'eu_blablacar-bus', 'it_Toscana-Toremar', 'it_Sardegna-Ferries-Collegamenti-isole-minori'):
+try:  # Italo: orari ufficiali del Punto di accesso nazionale convertiti da Clément Desouche, licenza CC BY 4.0
+    b = prendi('https://raw.githubusercontent.com/deryclem/italo-gtfs/main/gtfs-italo.zip')
+    if b[:2] == b'PK': open(f'{D}/italo.zip', 'wb').write(b); print('Italo', len(b))
+except Exception as e: print('Italo non disponibile:', e)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+LOCALI = [] if os.environ.get('SOLO_LAZIO') else ['it_' + f for v in json.loads(re.search(r'^ZONE = (\{.*?\})$', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'prepara_gtfs.py')).read(), re.S | re.M)[1].replace("'", '"')).values() for f in v]
+for x in ['eu_flixbus', 'eu_blablacar-bus', 'it_Toscana-Toremar', 'it_Sardegna-Ferries-Collegamenti-isole-minori'] + LOCALI:
     try:
         b = prendi(f'https://api.transitous.org/gtfs/{x}.gtfs.zip')
         if b[:2] == b'PK': open(f'{D}/{x}.zip', 'wb').write(b); print(x, len(b))

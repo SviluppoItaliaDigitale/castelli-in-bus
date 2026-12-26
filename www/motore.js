@@ -1,27 +1,41 @@
 /* Calcolo dei percorsi fuori dallo schermo principale. Motore: minotor 13.0.5 (MIT, Aubry Cholleton e collaboratori). */
 importScripts('vendor/minotor.umd.js');
-const { Router, RangeQuery, StopsIndex, Timetable } = minotor;
+const { Router, RangeQuery, Query, StopsIndex, Timetable } = minotor;
 let giorno = null, orari = null, fermate = null, router = null;
 
-let base = '';
+let base = '', remoto = '';
 // i file scaricati dalla rete restano sul telefono per l'uso senza connessione; quelli dei giorni passati si cancellano
-async function prendi(f) {
-  if (!base) return fetch(f);
+async function rete(b, f) {
   let c = null; try { c = await caches.open('orari'); } catch {}
-  try { const r = await fetch(base + f, { cache: 'no-cache' }); if (r.ok && c) { await c.put(base + f, r.clone()); const oggi = new Date().toISOString().slice(0, 10); for (const k of await c.keys()) { const d = /o-(\d{4}-\d\d-\d\d)\.bin/.exec(k.url)?.[1]; if (d && d < oggi) c.delete(k); } } if (r.ok) return r; throw 0; }
-  catch (e) { const v = c && await c.match(base + f); if (v) return v; throw e; }
+  try { const r = await fetch(b + f, { cache: 'no-cache' }); if (r.ok && c) { await c.put(b + f, r.clone()); const oggi = new Date().toISOString().slice(0, 10); for (const k of await c.keys()) { const d = /o-(\d{4}-\d\d-\d\d)\.bin/.exec(k.url)?.[1]; if (d && d < oggi) c.delete(k); } } if (r.ok) return r; throw 0; }
+  catch (e) { const v = c && await c.match(b + f); if (v) return v; throw e; }
+}
+// dentro l'app c'e' solo il Lazio: gli orari delle altre zone d'Italia si scaricano la prima volta che servono
+async function prendi(f) {
+  if (base) return rete(base, f);
+  const r = await fetch(f).catch(() => null); if (r?.ok || !remoto) return r || Promise.reject(new Error('dati'));
+  return rete(remoto, f);
 }
 async function leggi(f) {
   const r = await prendi(f); if (!r.ok) throw new Error('dati');
   const s = r.body.pipeThrough(new DecompressionStream('gzip'));
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
-async function carica(g) {
-  if (g === giorno) return;
-  if (!fermate) fermate = StopsIndex.fromData(await leggi('dati/fermate.bin'));
-  orari = Timetable.fromData(await leggi('dati/o-' + g + '.bin'));
-  router = new Router(orari, fermate); giorno = g;
+// un pacchetto di orari per zona: '' e' il Lazio con treni, bus a lunga percorrenza e navi d'Italia; le altre zone aggiungono i loro mezzi locali
+const PACCHI = new Map();
+// in memoria restano il Lazio e l'ultima zona usata (due se il telefono ha abbastanza memoria)
+const MAXZ = (self.navigator?.deviceMemory || 2) >= 4 ? 2 : 1;
+async function carica(g, z = '') {
+  let p = PACCHI.get(z);
+  if (!p || p.giorno !== g) {
+    const pre = z ? z + '-' : '', f = p?.fermate || StopsIndex.fromData(await leggi('dati/' + pre + 'fermate.bin')), o = Timetable.fromData(await leggi('dati/' + pre + 'o-' + g + '.bin'));
+    p = { giorno: g, fermate: f, orari: o, router: new Router(o, f) };
+  }
+  PACCHI.delete(z); if (z) { const altre = [...PACCHI.keys()].filter(k => k); while (altre.length >= MAXZ) PACCHI.delete(altre.shift()); }
+  PACCHI.set(z, p); ({ orari, fermate, router } = p); giorno = g + z;
 }
+// se gli orari di una zona non si riescono a leggere restano treni, bus a lunga percorrenza e navi del pacchetto principale
+async function caricaZ(g, z) { try { await carica(g, z); return z; } catch (e) { if (!z) throw e; await carica(g, ''); return ''; } }
 const metri = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.hypot(x, y) * 6371000; };
 const passi = m => Math.max(1, Math.round(m * 1.3 / 75));
 
@@ -31,7 +45,7 @@ function intermedie(l) {
     if (orari.getServiceRouteInfo(r).name !== l.route.name) continue;
     for (const i of r.stopRouteIndices(l.from.id)) for (let j = i + 1; j < r.getNbStops(); j++) if (r.stopId(j) === l.to.id)
       for (let t = 0; t < r.getNbTrips(); t++) if (r.departureFrom(i, t) === l.departureTime && r.arrivalAt(j, t) === l.arrivalTime)
-      { const v = Array.from({ length: j - i - 1 }, (_, k) => [nomeF(r.stopId(i + 1 + k)), r.departureFrom(i + 1 + k, t)]); v.m = 0; for (let k = i; k < j; k++) { const x = fermate.findStopById(r.stopId(k)), y = fermate.findStopById(r.stopId(k + 1)); v.m += metri(x.lat, x.lon, y.lat, y.lon); } return v; }
+      { const v = Array.from({ length: j - i - 1 }, (_, k) => { const s = fermate.findStopById(r.stopId(i + 1 + k)); return [s.name, r.departureFrom(i + 1 + k, t), s.lat, s.lon]; }); v.m = 0; for (let k = i; k < j; k++) { const x = fermate.findStopById(r.stopId(k)), y = fermate.findStopById(r.stopId(k + 1)); v.m += metri(x.lat, x.lon, y.lat, y.lon); } return v; }
   }
   return [];
 }
@@ -84,11 +98,11 @@ function pulisci(route) {
 const LUNGHI = ['FlixBus', 'BlaBlaCar Bus'];
 const PRIMO = { treno: (e, t) => t === 2 || e === 'Trenitalia', metro: (e, t) => t === 1, tram: (e, t) => t === 0, cotral: (e, t) => e === 'Cotral' && t === 3, astral: e => e === 'Astral', pullman: e => LUNGHI.includes(e), nave: (e, t) => t === 4, atac: (e, t) => t === 3 && !['Cotral', 'Astral', 'Trenitalia', ...LUNGHI].includes(e) };
 const TIPO = { treno: 2, metro: 1, tram: 0, nave: 4 };
-function cerca({ da, a, min, verso, modi, primo }) {
+function cercaIn({ da, a, min, verso, modi, primo }) {
   const giusto = primo && PRIMO[primo], corsa = r => { const x = orari.getServiceRouteInfo(r); return giusto(x.name.split('|')[0], x.type - 1) && r.getNbTrips() > 0; }, serve = s => orari.routesPassingThrough(s.id).some(r => corsa(r) && r.stopRouteIndices(s.id).some(i => i < r.getNbStops() - 1));
   modi = modi || [0, 1, 2, 3, 4]; if (giusto && !modi.includes(TIPO[primo] ?? 3)) modi = [...modi, TIPO[primo] ?? 3];
   // senza fermate a portata di piedi si allarga la ricerca: l'ultimo tratto diventa in taxi
-  const cercaF = (p, n, r) => { for (const k of [r, 1.5, 4, 10, 25]) { const v = fermate.findStopsByLocation(p[2], p[3], n, k); if (v.length) return v; } return []; };
+  const cercaF = (p, n, r) => { for (const k of [r, 1.5, 4, 10, 25, 60]) { const v = fermate.findStopsByLocation(p[2], p[3], n, k); if (v.length) return v; } return []; };
   const A = giusto ? [1, 2.5, 6, 15, 30].reduce((v, k) => v.length ? v : fermate.findStopsByLocation(da[2], da[3], k < 3 ? 150 : 1500, k).filter(serve), []) : cercaF(da, 60, .6), B = cercaF(a, 150, .5), tratto = d => d < 40 ? { min: 0 } : d > 1800 ? { taxi: 1, km: d * 1.35 / 1000, min: 5 + Math.round(d * 1.35 / 1000 * 1.8) } : { min: passi(d) };
   if (!A.length || !B.length) return [];
   // al massimo tre punti di partenza distinti: il motore collega da solo le fermate vicine a ciascuno
@@ -111,7 +125,19 @@ function cerca({ da, a, min, verso, modi, primo }) {
     const k = b.map(x => x.ente + x.n + x.p).join(); if (!(tutti.get(k)?.costo <= v.costo)) tutti.set(k, v);
   };
   const prova = (dalle = inizio, S1 = S) => { for (const s of S1) for (const cambi of CAMBI) for (const r of router.rangeRoute(new RangeQuery.Builder().from(s.id).to(arrivi).departureTime(dalle).lastDepartureTime(fine).maxTransfers(cambi).minTransferTime(3).transportModes(new Set(modi.map(x => x + 1))).build()).routes()) aggiungi(pulisci(r)); };
-  prova();
+  // viaggi lunghi: una ricerca per orario di partenza invece di tutte le partenze della finestra, che sul telefono costano secondi
+  const una = (s, t) => { try { const x = router.route(new Query.Builder().from(s.id).to(arrivi).departureTime(t).maxTransfers(5).minTransferTime(3).transportModes(new Set(modi.map(x => x + 1))).build()).bestRoute(); return x ? pulisci(x) : null; } catch { return null; } };
+  const parteDa = t => t.find(x => x.bus)?.p, arrivaA = t => t.findLast(x => x.bus)?.r;
+  if (lungo && !giusto) {
+    const s = S[0], primo0 = una(s, inizio);
+    if (primo0) {
+      if (verso === 'arrivo') { const d = arrivaA(primo0) - parteDa(primo0); for (const k of [0, 20, 45, 80, 130, 200]) { const t = una(s, Math.max(0, min - d - 12 - k)); if (t) aggiungi(t); } }
+      else { aggiungi(primo0); let t = primo0; for (let k = 0; k < 4 && t; k++) { const dopo = parteDa(t) + 1; if (dopo > min + 600) break; t = una(s, dopo); if (t) aggiungi(t); } }
+    }
+    // nessun viaggio fino a fine giornata nemmeno con cinque cambi: cercare ancora non serve
+    else if (!S[1] || !una(S[1], inizio)) return [];
+  }
+  if (!tutti.size) prova();
   // il motore preferisce altri mezzi: si sale comunque su quello scelto e si continua da dove conviene scendere
   if (giusto && !tutti.size) {
     const cand = [];
@@ -158,10 +184,29 @@ function mappa() {
   }
   return { bus: new Float32Array(bus), ferro: [...treni, ...ferro.filter(x => x[1] !== 2)], punti: [...punti.values()] };
 }
+// arrivo in un'altra zona d'Italia: prima fino alla stazione o alla fermata dei bus a lunga percorrenza, poi con i mezzi locali di quella zona
+async function cerca(q) {
+  const zda = await caricaZ(q.giorno, q.zda || ''); let r = cercaIn(q);
+  if ((q.za || '') === zda || !r.length) return r;
+  for (const prima of q.verso === 'arrivo' ? [0, 40, 90] : [0]) {
+    if (prima) { await carica(q.giorno, zda); r = cercaIn({ ...q, min: q.min - prima }); }
+    try { await carica(q.giorno, q.za || ''); } catch { return r; }
+    const fatti = new Map();
+    const l = r.map(v => {
+      const j = v.tratti.findLastIndex(t => t.bus), u = v.tratti[j]; if (j < 0 || metri(u.fb[0], u.fb[1], q.a[2], q.a[3]) < 450) return v;
+      const k = u.fb.join() + u.r; if (!fatti.has(k)) fatti.set(k, cercaIn({ da: [u.a, '', u.fb[0], u.fb[1]], a: q.a, min: u.r + 2, verso: 'partenza', modi: q.modi }).sort((x, y) => x.arriva - y.arriva)[0] || null);
+      const w = fatti.get(k), coda = v.tratti.slice(j + 1); if (!w || !w.tratti.some(t => t.bus) || (!coda.some(t => t.taxi) && w.arriva > v.arriva + 10)) return v;
+      const tratti = [...v.tratti.slice(0, j + 1), ...w.tratti];
+      return { ...v, tratti, arriva: w.arriva, durata: w.arriva - v.parte, cambi: tratti.filter(t => t.bus).length - 1, piedi: tratti.filter(t => !t.bus && !t.taxi).reduce((n, t) => n + (t.min || 0), 0) };
+    }).filter(v => q.verso !== 'arrivo' || v.arriva <= q.min);
+    if (l.length) return l.sort((x, y) => q.verso === 'arrivo' ? y.parte - x.parte : x.arriva - y.arriva);
+  }
+  return r;
+}
 onmessage = async e => {
-  const q = e.data; if ('base' in q) { base = q.base; return; }
-  try { await carica(q.giorno);
-    if (q.cosa) return postMessage({ id: q.id, dati: { linee, mappa, linea: () => linea(q.nome), vicino: () => vicino(q) }[q.cosa]() });
-    postMessage({ id: q.id, ok: 1, percorsi: q.da ? cerca(q) : [], metri: q.da ? Math.round(metri(q.da[2], q.da[3], q.a[2], q.a[3]) * 1.3) : 0 }); }
+  const q = e.data; if ('base' in q) { base = q.base; remoto = q.remoto || ''; return; }
+  try {
+    if (q.cosa) { await caricaZ(q.giorno, q.zona || ''); return postMessage({ id: q.id, dati: { linee, mappa, linea: () => linea(q.nome), vicino: () => vicino(q) }[q.cosa]() }); }
+    postMessage({ id: q.id, ok: 1, percorsi: q.da ? await cerca(q) : [], metri: q.da ? Math.round(metri(q.da[2], q.da[3], q.a[2], q.a[3]) * 1.3) : 0 }); }
   catch (err) { postMessage({ id: q.id, errore: String(err && err.message || err) }); }
 };
