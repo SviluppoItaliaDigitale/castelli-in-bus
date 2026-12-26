@@ -135,7 +135,7 @@ function costo(v) {
     if (t.ente === 'Trenitalia') {
       if (t.n === 'Leonardo Express') { voci.push([t.n, 14]); continue; }
       let j = i, km = t.m / 1000; while (b[j + 1]?.ente === 'Trenitalia' && b[j + 1].n !== 'Leonardo Express') km += b[++j].m / 1000;
-      const x = norm(t.da), y = norm(b[j].a), ax = ANELLO.test(x), ay = ANELLO.test(y); i = j; let p;
+      const st = n => norm(n).replace(/^stazione (di )?/, ''), x = st(t.da), y = st(b[j].a), ax = ANELLO.test(x), ay = ANELLO.test(y); i = j; let p;
       if (FCO.test(x) || FCO.test(y)) p = (FCO.test(x) ? ay || /^parco leonardo/.test(y) : ax || /^parco leonardo/.test(x)) ? 8 : 11;
       else if (ax && ay) { if (t.p < bit + 100 && !treno) { treno = true; continue; } p = 1; }
       else { if (ax || ay) { const c = ax ? t.fa : b[j].fb; if (/^roma /.test(ax ? x : y)) km += lontano(c, [41.901, 12.501]); } p = fascia(FT, km * 1.04); }
@@ -152,10 +152,19 @@ function costo(v) {
 const COTRAL_SHOP = 'https://ecommerce.ticketing.cotralspa.it/app/purchase/home';
 const COMPRA = { ATAC: 'https://www.atac.roma.it/biglietti-e-abbonamenti/app-atac-roma', Cotral: COTRAL_SHOP, Astral: COTRAL_SHOP, Trenitalia: 'https://www.trenitalia.com/', 'Leonardo Express': 'https://www.trenitalia.com/' };
 const compra = l => `<div class="cp"><p><strong>${L('Compra i biglietti online')}</strong></p><div>${l.map(k => `<a target="_blank" rel="noopener" translate="no" href="${COMPRA[k]}">${k} ↗</a>`).join('')}</div>${l.includes('Astral') ? `<p>${L('Per le linee Astral scegli lo stesso Comune come origine e destinazione.')}</p>` : ''}</div>`;
+// taxi: tariffa di Roma Capitale in vigore dal 21 maggio 2026 (partenza, chilometri, minimo 9 euro); il massimo tiene conto del traffico
+const FESTE = ['01-01', '01-06', '04-25', '05-01', '06-02', '06-29', '08-15', '11-01', '12-08', '12-25', '12-26'];
+function costoTaxi(n, min, p, q) {
+  const c = x => lontano(x, [41.895, 12.487]) < 2.6, f = x => lontano(x, [41.7936, 12.2517]) < 3; if (p && q && ((c(p) && f(q)) || (f(p) && c(q)))) return [55, 55];
+  const g = $('g').value, h = Math.floor(min / 60) % 24, s = new Date(g + 'T12:00').getDay(), via = h < 6 || h >= 22 ? 7.5 : s === 0 || s === 6 || FESTE.includes(g.slice(5)) ? 5 : 3.5;
+  const t = Math.max(9, via + Math.min(n, 5) * 1.33 + Math.max(0, Math.min(n, 15) - 5) * 1.45 + Math.max(0, n - 15) * 1.73); return [Math.round(t), Math.ceil(t * 1.35)];
+}
+const variano = () => `<p class="va">${L('Prezzi indicativi, possono variare: non ne siamo responsabili.')}</p>`;
+const tra = ([a, b]) => a === b ? euro(a) : `${euro(a)} – ${euro(b)}`;
 function prezzi(v) {
-  const c = costo(v), noto = c.filter(x => x[1] !== null); if (!c.length) return '';
-  const g = new Map(); for (const [k, p] of c) g.set(k, [...(g.get(k) || []), p]);
-  return `<p class="pz"><strong>${noto.length < c.length ? L('Prezzo non disponibile') : L('Biglietti: circa {p}', { p: euro(noto.reduce((n, x) => n + x[1], 0)) })}</strong> <span>${[...g].map(([k, p]) => esc(k) + ' ' + p.map(x => x === null ? '?' : euro(x)).join(' + ')).join(', ')}</span></p>${compra([...g.keys()].filter(k => COMPRA[k]))}`;
+  const c = costo(v), noto = c.filter(x => x[1] !== null), tx = v.tratti.filter(t => t.taxi).map(t => costoTaxi(t.km, t.fine ? v.arriva - t.min : v.parte, t.q0, t.q1)); if (!c.length && !tx.length) return '';
+  const g = new Map(); for (const [k, p] of c) g.set(k, [...(g.get(k) || []), p]); const b = noto.reduce((n, x) => n + x[1], 0), tot = tx.reduce((n, x) => [n[0] + x[0], n[1] + x[1]], [b, b]), dove = [...g.keys()].filter(k => COMPRA[k]);
+  return `<p class="pz"><strong>${noto.length < c.length ? L('Prezzo non disponibile') : L('Spesa indicativa: circa {p}', { p: tra(tot) })}</strong> <span>${[...[...g].map(([k, p]) => esc(k) + ' ' + p.map(x => x === null ? '?' : euro(x)).join(' + ')), ...tx.map(x => 'Taxi ' + tra(x))].join(', ')}</span></p>${variano()}${dove.length ? compra(dove) : ''}`;
 }
 const km = n => n.toLocaleString(LOC, { maximumFractionDigits: n < 10 ? 1 : 0 }) + ' km';
 // taxi e Uber: si aprono solo se l'utente tocca il collegamento
@@ -166,7 +175,7 @@ const TEL = { roma: [['Roma Capitale', '060609'], ['Radiotaxi 3570', '063570'], 
 const inCastelli = p => p[0] > 41.64 && p[0] < 41.84 && p[1] > 12.58 && p[1] < 12.83;
 const telefoni = l => l.map(x => `<a href="tel:${x[1]}">${x[0]}<b dir="ltr">${x[1]}</b></a>`).join('');
 const appTaxi = (p, q) => ['itTaxi', 'FREENOW', 'Chiama Taxi 060609'].map(n => `<a target="_blank" rel="noopener" href="${esc(negozio(n))}">${n}</a>`).join('') + `<a target="_blank" rel="noopener" href="${esc(p ? uber(p, q) : negozio('Uber'))}">Uber</a>`;
-const taxi = (p, q, t) => { const n = [...(inCastelli(p) ? TEL.castelli : []), ...(inRoma(p) ? TEL.roma : [])], c = x => lontano(x, [41.895, 12.487]) < 2.6, f = x => lontano(x, [41.7936, 12.2517]) < 3; return `<div class="tx"><p><strong>${L(t)}</strong></p>${(c(p) && f(q)) || (f(p) && c(q)) ? `<p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>` : ''}${n.length ? `<p>${L('Chiama un taxi')}</p><div class="tel">${telefoni(n)}</div>` : ''}<p>${L('App consigliate')}</p><div class="tel ap">${appTaxi(p, q)}</div><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/taxi/@${p[0].toFixed(5)},${p[1].toFixed(5)},13z">${L('Cerca un taxi vicino')}</a></div>`; };
+const taxi = (p, q, t) => { const n = [...(inCastelli(p) ? TEL.castelli : []), ...(inRoma(p) ? TEL.roma : [])], c = x => lontano(x, [41.895, 12.487]) < 2.6, f = x => lontano(x, [41.7936, 12.2517]) < 3; return `<div class="tx"><p><strong>${L(t)}</strong></p><p>Taxi, ${L('Spesa indicativa: circa {p}', { p: tra(costoTaxi(lontano(p, q) * 1.35, $('o').value.split(':').reduce((h, x) => h * 60 + +x, 0), p, q)) })}</p>${variano()}${(c(p) && f(q)) || (f(p) && c(q)) ? `<p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>` : ''}${n.length ? `<p>${L('Chiama un taxi')}</p><div class="tel">${telefoni(n)}</div>` : ''}<p>${L('App consigliate')}</p><div class="tel ap">${appTaxi(p, q)}</div><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/taxi/@${p[0].toFixed(5)},${p[1].toFixed(5)},13z">${L('Cerca un taxi vicino')}</a></div>`; };
 // voli: orari, compagnie e terminal restano sul sito ufficiale, sempre aggiornato
 const AEREI = [['Fiumicino', 'fco', 41.7936, 12.2517, 4], ['Ciampino', 'cia', 41.7994, 12.5949, 1.6]]; let volo = ['fco', 'departure'];
 // terminal di partenza a Fiumicino: voli del tabellone ADR del 26 dicembre 2026 e avvisi ADR sulla pagina dei terminal
@@ -405,7 +414,7 @@ const fissi = [];
   for (const a of ['placeholder', 'aria-label']) document.querySelectorAll(`[${a}]`).forEach(e => fissi.push([v => e.setAttribute(a, v), e.getAttribute(a)])); }
 function lingua() {
   document.documentElement.lang = LINGUA; document.documentElement.dir = LINGUA === 'ar' ? 'rtl' : 'ltr';
-  for (const [f, x] of fissi) f(L(x)); $('voli').innerHTML = voli(); filtri(); $('compra-i').innerHTML = compra(Object.keys(COMPRA)); $('taxi-i').innerHTML = `<h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni([...TEL.castelli, ...TEL.roma])}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div><p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>`; pulsanti(); ultima = '';
+  for (const [f, x] of fissi) f(L(x)); $('voli').innerHTML = voli(); filtri(); $('compra-i').innerHTML = variano() + compra(Object.keys(COMPRA)); $('taxi-i').innerHTML = `<h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni([...TEL.castelli, ...TEL.roma])}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div><p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>`; pulsanti(); ultima = '';
   if (giorni.length) $('per').textContent = L('Orari disponibili fino al {d}.', { d: lungo(giorni.at(-1)) });
 }
 $('lingua').innerHTML = Object.entries(LINGUE).map(([k, v]) => `<option value="${k}" lang="${k}">${v}</option>`).join(''); $('lingua').value = LINGUA;
