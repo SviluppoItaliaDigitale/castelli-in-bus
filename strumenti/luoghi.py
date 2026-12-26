@@ -16,6 +16,9 @@ FCO = [41.794, 12.251]
 out += [['Fiumicino aeroporto, terminal', 'Centri', *FCO]]
 out += [['Fiumicino, ' + n, 'Centri', *FCO, 'Linea Parking'] for n in ['parcheggio Lunga Sosta', 'Parcheggio viola', 'Parcheggio arancione', 'Parcheggio blu', 'Parcheggio grigio', 'Parcheggio verde', 'PR19, Poste Italiane', 'uffici direzionali ADR e ITA Airways']]
 out += [['Fiumicino, ' + n, 'Centri', *FCO, 'Airport Line'] for n in ['Cargo City', 'Hilton Garden Inn', 'Via Zara, Guardia di Finanza', 'PR17 e PR18, varco 5', 'Via Santoro, NPU', 'Museo delle Navi']]
+# navetta gratuita interna di Ciampino, dal cartello dell'aeroporto
+CIA = next(x for x in out if x[0] == 'Ciampino aeroporto')
+out += [['Ciampino aeroporto, ' + n, 'Centri', CIA[2], CIA[3], 'Navetta Ciampino'] for n in ['parcheggio P6, autonoleggi', 'parcheggio P8, autonoleggi']]
 # stazioni e capolinea principali del resto del Lazio
 S = {x[1]: x for x in r.values() if x[0][:2] == 'T:'}
 for n in ['Viterbo Porta Romana', 'Civitavecchia', 'Ladispoli-Cerveteri', 'Bracciano', 'Orte', 'Fara Sabina', 'Rieti', 'Monterotondo', 'Tivoli', 'Zagarolo', 'Colleferro-Segni-Paliano', 'Anagni-Fiuggi', 'Frosinone', 'Cassino', 'Pomezia-S.Palomba', 'Aprilia', 'Anzio', 'Nettuno', 'Latina', 'Terracina', 'Formia']:

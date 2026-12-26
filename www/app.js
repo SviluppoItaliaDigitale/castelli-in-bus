@@ -1,4 +1,5 @@
 {
+document.documentElement.classList.toggle('mela', /^Apple/.test(navigator.vendor || ''));
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
 const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const minuti = n => L('{n} min', { n }), dur = m => m < 60 ? minuti(m) : L('{n} h', { n: Math.floor(m / 60) }) + (m % 60 ? ' ' + minuti(m % 60) : '');
@@ -6,7 +7,7 @@ const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0
 const mem = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 // colori pubblicati: Astral e ATAC dai rispettivi siti, Cotral e metro dai file degli orari; --ente2 è il secondo colore dell'etichetta
-const COL = { Astral: '#0066cc;--ente2:#00570e', Cotral: '#003c71', Atac: '#822433', Trenitalia: '#00643c', 'Linea Parking': '#ffd000;--testo:#24121a', 'Airport Line': '#0033a1', A: '#e27439;--testo:#24121a', B: '#0570b5', C: '#008456', altro: '#822433' };
+const COL = { Astral: '#0066cc;--ente2:#00570e', Cotral: '#003c71', Atac: '#822433', Trenitalia: '#00643c', 'Linea Parking': '#ffd000;--testo:#24121a', 'Airport Line': '#0033a1', 'Navetta Ciampino': '#eca91c;--testo:#24121a', A: '#e27439;--testo:#24121a', B: '#0570b5', C: '#008456', altro: '#822433' };
 const metro = t => /^n?M?E?M?([ABC])/.exec(/^(ME[ABC]|nM[ABC])/.test(t.n) ? t.n.replace(/^(ME|nM)/, 'M') : '')?.[1];
 let trovati = [], elenco = [], filtro = 'Tutte', luoghi = [], giorni = [], verso = 'partenza', id = 0, scelta = { da: null, a: null };
 const attese = new Map(), motore = new Worker('motore.js');
@@ -97,7 +98,7 @@ function testata(tratti) {
   mezzi(b.length ? b : [['piedi', '', L('a piedi')]]);
 }
 // ogni mezzo in proporzione: riquadro [inizio, larghezza]; treni, metro e tram sul viadotto, gli altri sulla strada, in due file se sono tanti
-const VISTA = { taxi: [24, 106], uber: [22, 108], piedi: [55, 40] };
+const VISTA = { taxi: [24, 106], uber: [22, 108], piedi: [55, 40], sharing: [30, 92], bici: [44, 62] };
 function mezzi(l) {
   const k = [...new Map(l.map(x => [x[0] + x[1], x])).values()], firma = k.join(); if (firma === ultima) return; ultima = firma;
   const su = k.filter(x => SU_ROTAIA.includes(x[0])).slice(0, 5), giu = k.filter(x => !SU_ROTAIA.includes(x[0])), largo = x => VISTA[x[0]]?.[1] || 150, due = giu.filter(x => !VISTA[x[0]]).length && giu.reduce((n, x) => n + largo(x), 0) > 420;
@@ -150,7 +151,7 @@ function costo(v) {
 }
 // dove si comprano i biglietti: solo i canali ufficiali, letti il 26 dicembre 2026
 const COTRAL_SHOP = 'https://ecommerce.ticketing.cotralspa.it/app/purchase/home';
-const COMPRA = { ATAC: 'https://www.atac.roma.it/biglietti-e-abbonamenti/app-atac-roma', Cotral: COTRAL_SHOP, Astral: COTRAL_SHOP, Trenitalia: 'https://www.trenitalia.com/', 'Leonardo Express': 'https://www.trenitalia.com/' };
+const COMPRA = { ATAC: 'https://www.atac.roma.it/biglietti-e-abbonamenti/app-atac-roma', Cotral: COTRAL_SHOP, Astral: COTRAL_SHOP, Trenitalia: 'https://www.trenitalia.com/', 'Leonardo Express': 'https://www.trenitalia.com/', Terravision: 'https://www.terravision.eu/italiano/', 'SIT Bus Shuttle': 'https://www.sitbusshuttle.com/', 'T.A.M. Bus': 'https://www.tambus.it/', 'Rome Airport Bus (Schiaffini, Autostradale)': 'https://romeairportbus.it/', 'Trotta (Fiumicino)': 'https://www.trotta.it/active/fiumicino_tpl.aspx', FlixBus: 'https://www.flixbus.it/', Itabus: 'https://www.itabus.it/' };
 const compra = l => `<div class="cp"><p><strong>${L('Compra i biglietti online')}</strong></p><div>${l.map(k => `<a target="_blank" rel="noopener" translate="no" href="${COMPRA[k]}">${k} ↗</a>`).join('')}</div>${l.includes('Astral') ? `<p>${L('Per le linee Astral scegli lo stesso Comune come origine e destinazione.')}</p>` : ''}</div>`;
 // taxi: tariffa di Roma Capitale in vigore dal 21 maggio 2026 (partenza, chilometri, minimo 9 euro); il massimo tiene conto del traffico
 const FESTE = ['01-01', '01-06', '04-25', '05-01', '06-02', '06-29', '08-15', '11-01', '12-08', '12-25', '12-26'];
@@ -198,7 +199,7 @@ $('filtri').addEventListener('click', e => {
   filtri(); if (scelta.da && scelta.a) cerca();
 });
 // senza una ricerca il disegno mostra tutti i mezzi
-const riposo = () => { mezzi([['metro', colore({ bus: 1, ente: 'Atac', tipo: 1, n: 'MEA' }), 'Metro'], ['tram', '', 'Tram'], ['metromare', '', 'Metromare'], ['treno', '', 'Trenitalia'], ['leonardo', '', 'Leonardo Express'], ['cotral', '', 'Cotral'], ['atac', '', 'ATAC'], ['astral', '', 'Astral'], ['navetta', '', 'Fiumicino'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['piedi', '', L('a piedi')]]); scenari(SCENE.Tutte); };
+const riposo = () => { mezzi([['metro', colore({ bus: 1, ente: 'Atac', tipo: 1, n: 'MEA' }), 'Metro'], ['tram', '', 'Tram'], ['metromare', '', 'Metromare'], ['treno', '', 'Trenitalia'], ['leonardo', '', 'Leonardo Express'], ['cotral', '', 'Cotral'], ['atac', '', 'ATAC'], ['astral', '', 'Astral'], ['navetta', '', 'Fiumicino'], ['pullman', '', 'Pullman'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['sharing', '', 'Car sharing'], ['bici', '', L('Bicicletta')], ['piedi', '', L('a piedi')]]); scenari(SCENE.Tutte); };
 // azzera: svuota partenza, destinazione, filtri e risultati e rimette giorno e ora di adesso
 $('azzera').addEventListener('click', () => {
   id++; scelta = { da: null, a: null }; trovati = []; $('da').value = $('a').value = ''; $('ris').innerHTML = '';
@@ -215,11 +216,11 @@ function scegli(k, l) { scelta[k] = l; $(k).value = l[0]; }
 function carta(v, titolo, i) {
   const strip = v.tratti.map(t => t.bus || t.nav ? `<span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span>` : t.taxi ? '<span class="t" style="--ente:#f4d548;--testo:#24121a">Taxi</span>' : t.min > 1 ? `<span class="pi">${L('a piedi')} ${minuti(t.min)}</span>` : '').join('');
   const fasi = v.tratti.map((t, k) => t.nav
-    ? `<li style="--ente:${colore(t)}"><time>${hm(t.p)}</time><div>${k ? 'Fiumicino aeroporto, terminal' : esc(scelta.da[0])}<br><span class="t">${linea(t)}</span><small>${L('Attesa fino a {n} min', { n: t.ogni })}, ${k && /Cargo City/.test(scelta.a[0]) ? L('tragitto oltre 15 min, passando dall’Hilton') : L('tragitto circa {n} min', { n: t.via })}</small></div></li>` : t.bus
-    ? `<li style="--ente:${colore(t)}"><time>${hm(t.p)}</time><div>${nome(t.da)}<br><span class="t">${esc(linea(t))}</span><small>${esc(dett(t))}, ${dur(t.r - t.p)}. ${L('Scendi alle {o}, fermata {x}', { o: hm(t.r), x: nome(t.a) })}</small>${t.via?.length ? `<details class="via"><summary>${L('Fermate intermedie: {n}', { n: t.via.length })}</summary><ul>${t.via.map(f => `<li><time>${hm(f[1])}</time> ${nome(f[0])}</li>`).join('')}</ul></details>` : ''}</div></li>`
+    ? `<li style="--ente:${colore(t)}"><time>${hm(t.p)}</time><div>${k ? (t.nav === 'Navetta Ciampino' ? 'Ciampino aeroporto' : 'Fiumicino aeroporto, terminal') : esc(scelta.da[0])}<br><span class="t">${linea(t)}</span><small>${L('Attesa fino a {n} min', { n: t.ogni })}, ${k && /Cargo City/.test(scelta.a[0]) ? L('tragitto oltre 15 min, passando dall’Hilton') : L('tragitto circa {n} min', { n: t.via })}</small></div></li>` : t.bus
+    ? `<li style="--ente:${colore(t)}"><time>${hm(t.p)}</time><div>${nome(t.da)}<br><span class="t">${esc(linea(t))}</span><small>${esc(dett(t))}, ${dur(t.r - t.p)}, <b dir="ltr">${lunga(t.m * 1.1)}</b>. ${L('Scendi alle {o}, fermata {x}', { o: hm(t.r), x: nome(t.a) })}</small>${t.via?.length ? `<details class="via"><summary>${L('Fermate intermedie: {n}', { n: t.via.length })}</summary><ul>${t.via.map(f => `<li><time>${hm(f[1])}</time> ${nome(f[0])}</li>`).join('')}</ul></details>` : ''}</div></li>`
     : t.taxi ? `<li style="--ente:#d9b400"><time>${hm(k ? v.arriva - t.min : v.parte)}</time><div>${k ? '' : esc(scelta.da[0]) + '<br>'}<span class="t" style="--ente:#f4d548;--testo:#24121a">Taxi</span> ${km(t.km)}, ${minuti(t.min)}<small>→ ${t.fine ? esc(t.a) : nome(t.a)}</small>${taxi(t.q0, t.q1, 'Qui i mezzi pubblici non arrivano: completa il viaggio in taxi.')}</div></li>`
-    : t.min > 0 ? `<li class="f"><span></span><div>${L('A piedi circa {n} min fino a {x}', { n: t.min, x: t.fine ? esc(t.a) : nome(t.a) })}${t.min >= 15 && t.q0 ? taxi(t.q0, t.q1, 'A piedi è lontano: puoi prendere un taxi.') : ''}</div></li>` : '').join('');
-  return `<article class="p" data-i="${i}"><h3>${titolo}</h3><div class="or"><b dir="ltr">${hm(v.parte)} – ${hm(v.arriva)}</b><span>${dur(v.durata)}, ${v.cambi === 0 ? L('nessun cambio') : LINGUA === 'it' && v.cambi === 1 ? '1 cambio' : L('{n} cambi', { n: v.cambi })}</span></div><div class="ln">${strip}</div>${prezzi(v)}<details class="fo"${i ? '' : ' open'}><summary>${L('Fermate e orari')}</summary><ol class="fasi">${fasi}<li><time>${hm(v.arriva)}</time><div>${esc(scelta.a[0])}</div></li></ol></details></article>`;
+    : t.min > 0 ? `<li class="f"><span></span><div>${L('A piedi circa {n} min fino a {x}', { n: t.min, x: t.fine ? esc(t.a) : nome(t.a) })}, <b dir="ltr">${lunga(t.m ?? t.min * 75)}</b>${t.min >= 15 && t.q0 ? taxi(t.q0, t.q1, 'A piedi è lontano: puoi prendere un taxi.') : ''}</div></li>` : '').join('');
+  return `<article class="p" data-i="${i}"><h3>${titolo}</h3><div class="or"><b dir="ltr">${hm(v.parte)} – ${hm(v.arriva)}</b><span>${dur(v.durata)}, ${v.cambi === 0 ? L('nessun cambio') : LINGUA === 'it' && v.cambi === 1 ? '1 cambio' : L('{n} cambi', { n: v.cambi })}, <b dir="ltr">${lunga(v.tratti.reduce((n, t) => n + (t.bus ? t.m * 1.1 : t.taxi ? t.km * 1000 : t.nav ? 0 : t.m ?? t.min * 75), 0))}</b></span></div><div class="ln">${strip}</div>${prezzi(v)}<details class="fo"${i ? '' : ' open'}><summary>${L('Fermate e orari')}</summary><ol class="fasi">${fasi}<li><time>${hm(v.arriva)}</time><div>${esc(scelta.a[0])}</div></li></ol></details></article>`;
 }
 const attesa = () => `<p class="stato">${L('Caricamento…')}</p>`;
 const avviso = t => `<p class="avv">${t}</p>`;
@@ -236,11 +237,11 @@ async function cerca(ev) {
   // dopo la mezzanotte valgono ancora le corse notturne del giorno prima
   let min = h * 60 + m, gg = g; const ieri = giorni[giorni.indexOf(g) - 1]; if (h < 3 && ieri) { gg = ieri; min += 1440; }
   // navette di Fiumicino: passano a frequenza, quindi si aggiunge una stima di attesa e tragitto
-  const nav = (l, o) => { if (!l[4]) return null; const n = Math.floor(o / 60) % 24, ogni = l[4] === 'Airport Line' || (n >= 1 && n < 5) ? 15 : 7; return { nav: l[4], ogni, via: 15, stima: ogni + 15 }; };
+  const nav = (l, o) => { if (!l[4]) return null; if (l[4] === 'Navetta Ciampino') return { nav: l[4], ogni: 12, via: 10, stima: 22 }; const n = Math.floor(o / 60) % 24, ogni = l[4] === 'Airport Line' || (n >= 1 && n < 5) ? 15 : 7; return { nav: l[4], ogni, via: 15, stima: ogni + 15 }; };
   if (scelta.da[4] || scelta.a[4]) if (scelta.da[2] === scelta.a[2]) {
     // stessa zona dell'aeroporto: una navetta, oppure due con il cambio al Parcheggio Terminal Scoperto
-    const n = [nav(scelta.da, min), nav(scelta.a, min)].filter(Boolean), l = n.filter((x, i) => !n.slice(0, i).some(y => y.nav === x.nav)); testata(l); scenari(['fiumicino']);
-    R.innerHTML = l.map(x => `<article class="p"><h3>${x.nav}</h3><div class="or"><b>${L('ogni {n} min', { n: x.ogni })}</b><span>${L('gratis')}</span></div></article>`).join('') + (l.length > 1 ? avviso(L('Cambia navetta al Parcheggio Terminal Scoperto.')) : l[0].nav === 'Airport Line' && n.length < 2 ? avviso(L('Devi andare ai Terminal partenze? Al Parcheggio Terminal Scoperto puoi passare alla Linea Parking.')) : ''); return; }
+    const n = [nav(scelta.da, min), nav(scelta.a, min)].filter(Boolean), l = n.filter((x, i) => !n.slice(0, i).some(y => y.nav === x.nav)); testata(l); scenari([luogoScena(scelta.da[2], scelta.da[3])]);
+    R.innerHTML = l.map(x => `<article class="p"><h3>${x.nav}</h3><div class="or"><b>${L('ogni {n} min', { n: x.ogni })}</b><span>${L('gratis')}${x.ogni === 12 ? ', ' + L('dalle {a} alle {b}', { a: '05:00', b: '24:00' }) : ''}</span></div></article>`).join('') + (l.length > 1 ? avviso(L('Cambia navetta al Parcheggio Terminal Scoperto.')) : l[0].nav === 'Airport Line' && n.length < 2 ? avviso(L('Devi andare ai Terminal partenze? Al Parcheggio Terminal Scoperto puoi passare alla Linea Parking.')) : ''); return; }
   const n1 = nav(scelta.da, min), n2 = nav(scelta.a, min), piu = verso === 'partenza' ? (n1?.stima || 0) : -(n2?.stima || 0);
   const mio = id + 1, x = await chiedi({ giorno: gg, da: scelta.da, a: scelta.a, min: min + piu, verso, modi }); if (id !== mio) return;
   if (x.errore) { R.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
@@ -254,7 +255,7 @@ async function cerca(ev) {
   trovati = l; testata(l[0]?.tratti || []); scenePercorso(l[0]?.tratti || []);
   const nota = l.length ? '' : avviso(L('Nessun collegamento trovato. Prova un altro orario o una fermata vicina.'));
   const vicino = x.metri <= 2500 ? `<article class="p"><h3>${L('a piedi')}</h3><div class="or"><b>${minuti(Math.max(1, Math.round(x.metri / 75)))}</b><span>${(x.metri / 1000).toLocaleString(LOC, { maximumFractionDigits: 1 })} km</span></div></article>` : '';
-  const t = motivi(l); if (chiave && l.length) t[0] = L(ordina)[0].toUpperCase() + L(ordina).slice(1); R.innerHTML = avvisoScioperi(g) + voli(scelta.da, scelta.a) + nota + (l.length ? '' : taxi([scelta.da[2], scelta.da[3]], [scelta.a[2], scelta.a[3]], 'Qui i mezzi pubblici non arrivano: completa il viaggio in taxi.')) + vicino + l.map((v, i) => carta(v, t[i], i)).join('') + `<p class="stato" style="font-size:14px">${L('Orari e prezzi sono indicativi: non siamo responsabili di errori di alcun genere.')}</p>`;
+  const t = motivi(l); if (chiave && l.length) t[0] = L(ordina)[0].toUpperCase() + L(ordina).slice(1); R.innerHTML = avvisoScioperi(g) + voli(scelta.da, scelta.a) + busDiretti(scelta.da, scelta.a, h * 60 + m) + nota + (l.length ? '' : taxi([scelta.da[2], scelta.da[3]], [scelta.a[2], scelta.a[3]], 'Qui i mezzi pubblici non arrivano: completa il viaggio in taxi.')) + vicino + l.map((v, i) => carta(v, t[i], i)).join('') + `<p class="stato" style="font-size:14px">${L('Orari e prezzi sono indicativi: non siamo responsabili di errori di alcun genere.')}</p>`;
   const u = [[scelta.da, scelta.a], ...(mem.get('recenti') || []).filter(r => !(r[0][0] === scelta.da[0] && r[1][0] === scelta.a[0]))].slice(0, 4); mem.set('recenti', u);
 }
 const lungo = g => { const [y, m, d] = g.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }); };
@@ -293,7 +294,7 @@ $('canc').addEventListener('click', e => { mem.set('recenti', []); e.target.text
 function apri(x) {
   for (const v of ['percorso', 'vicino', 'linee', 'navette', 'info']) $('v-' + v).hidden = v !== x;
   scrollTo(0, 0);
-  if (x === 'navette') testata([{ nav: 'Linea Parking' }]), scenari(['fiumicino']); else if (x === 'percorso' && scelta.da && scelta.a) testata(trovati[0]?.tratti || []), scenePercorso(trovati[0]?.tratti || []); else if (x === 'percorso') riposo();
+  if (x === 'navette') mezziScalo(); else if (x === 'percorso' && scelta.da && scelta.a) testata(trovati[0]?.tratti || []), scenePercorso(trovati[0]?.tratti || []); else if (x === 'percorso') riposo();
   if (x === 'vicino') vicini(); if (x === 'linee') caricaLinee();
 }
 const oggiG = () => { const o = iso(new Date()); return giorni.includes(o) ? o : giorni[0]; }, adesso = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -411,13 +412,110 @@ window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if ($('mappa
   };
 }
 
+// ---- aeroporti
+/* Tutti i mezzi degli aeroporti. Stalli e orari letti su adr.it, posizioni da OpenStreetMap (ODbL), il 26 dicembre 2026; prezzi indicativi dai siti delle compagnie.
+   bus: [compagnia, stallo, destinazione, prezzo da, ogni quanti minuti, prima corsa, ultima corsa, anche di notte, sito dei biglietti] */
+const SCHIAFFINI = ['Rome Airport Bus (Schiaffini, Autostradale)', 'https://romeairportbus.it/'];
+const TERRA = 'https://www.terravision.eu/italiano/', SITBUS = 'https://www.sitbusshuttle.com/', TRENI = 'https://www.trenitalia.com/', COTRALB = 'https://ecommerce.ticketing.cotralspa.it/app/purchase/home';
+const SCALI = {
+  fco: { t: 'Aeroporto di Fiumicino', da: 'Fiumicino aeroporto, terminal', p: [41.7936, 12.2517], uscita: [41.79456, 12.25062], scena: 'fiumicino', stalli: 'Gli stalli sono alla Bus Station, al livello arrivi del Terminal 3.', mappa: [41.7936, 12.24913], fonte: 'https://www.adr.it/pax-fco-autobus',
+    bus: [
+      ['Terravision', '18', 'Roma Termini', 4, '20–30', '05:10', '00:30', 0, TERRA + 'airport_transfer/bus-aeroporto-fiumicino-roma/', 'ter', 50, [41.79368, 12.24918]],
+      ['T.A.M. Bus', '17', 'Roma Ostiense, Termini', 6, '25–60', '', '', 1, 'https://www.tambus.it/', 'tam', 60, [41.79375, 12.24924]],
+      [SCHIAFFINI[0], '19', 'Roma Termini', 6.9, '20–70', '06:00', '23:55', 0, SCHIAFFINI[1], 'rab', 50, [41.7936, 12.24913]],
+      ['SIT Bus Shuttle', '16', 'Vaticano, Aurelia, Roma Termini', 7, '15–30', '07:15', '01:15', 0, SITBUS, 'sit', 50, [41.79382, 12.2493]]],
+    locali: [
+      ['Cotral', 'Fermata T3', 'Roma Cornelia (Metro A), Roma EUR Magliana (Metro B), Roma Tiburtina, Lido di Ostia, Ladispoli, Cerveteri, Civitavecchia, Manziana, Vejano', null, COTRALB, [41.79405, 12.24971]],
+      ['Trotta, 8', 'Terminal 3 arrivi, uscita 3', 'Fiumicino Centro', 1, 'https://www.trotta.it/active/fiumicino_tpl.aspx', [41.79455, 12.25087]]],
+    treni: [['Leonardo Express', 'Stazione Fiumicino Aeroporto', 'Roma Termini', 14, TRENI, [41.7936, 12.2517], null, null, 32], ['FL1', 'Stazione Fiumicino Aeroporto', 'Trastevere, Ostiense, Tuscolana, Tiburtina, Orte', 8, TRENI, [41.7936, 12.2517]]],
+    altre: [['FlixBus', '22, 24, 25', 'Napoli, Bari, Milano, Genova, Ancona, Siena…', 'https://www.flixbus.it/'], ['Itabus', '20, 22, 23', 'Salerno, Sorrento, Lecce, Catania', 'https://www.itabus.it/'], ['Prontobus', '20', 'Pescara, Chieti', 'https://www.prontobusitalia.it/'], ['Di Carlo Bus', '21', 'Pescara', 'https://dicarlobus.com/'], ['Clikbus', '22', 'Pescara', 'https://clikbus.it/'], ['Gaspari Bus', '20, 21', 'San Benedetto del Tronto', 'https://www.gasparionline.it/'], ['Roma Linee', '20, 21', 'Civitanova Marche', 'https://www.stefanomignani.it/'], ['FrecciaRoma', '22', 'Fermo', 'https://www.frecciaroma.it/'], ['Express Bus', '22', 'Salerno', 'https://www.expressbus.it/'], ['Leonetti', '23', 'Salerno'], ['Fiumicino Express', '24', 'Napoli', 'https://www.fiumicinoexpress.com/'], ['Tiemme', '23', 'Siena', 'https://www.tiemmespa.it/'], ['Sulga', '23', 'Perugia', 'https://www.sulga.it/'], ['Civitatours', '23', 'Civitavecchia'], ['Ferrovie del Gargano', '22', 'Vieste', 'https://www.ferroviedelgargano.com/'], ['Marino', '21', 'Gravina in Puglia'], ['Hotel', '1, 2, 4', 'Hotel Mercure, Fly Decò, Holiday Inn EUR']],
+    noleggio: ['Gli uffici sono nella Torre Uffici 2, collegata ai Terminal a piedi.', [41.7946, 12.25245], 'https://www.adr.it/pax-fco-noleggio-auto'],
+    sharing: ['Le auto sono sulla terrazza del parcheggio Breve Sosta Terminal 1. Devi essere già iscritto.', [41.79416, 12.25456]],
+    bici: 1, auto: 'https://www.adr.it/pax-fco-auto-e-moto' },
+  cia: { t: 'Aeroporto di Ciampino', da: 'Ciampino aeroporto', p: [41.799082, 12.59053], uscita: [41.7992, 12.5907], scena: 'ciampino', stalli: 'Gli stalli sono davanti alle partenze internazionali.', mappa: [41.79891, 12.59103], fonte: 'https://www.adr.it/pax-cia-autobus',
+    bus: [
+      ['SIT Bus Shuttle', '02', 'Roma Termini', 6, '', '', '', 0, SITBUS, '', 40, [41.79891, 12.59103]],
+      ['Terravision', '01', 'Roma Termini', 6.5, '30–60', '08:00', '22:30', 0, TERRA, '', 40, [41.79891, 12.59103]],
+      [SCHIAFFINI[0], '03', 'Roma Termini', 8, '20–90', '05:55', '22:30', 0, SCHIAFFINI[1], 'rabc', 40, [41.79891, 12.59103]]],
+    locali: [
+      ['Ciampino Airlink', '07', 'Stazione Ciampino, Roma Termini', 2.7, TRENI, [41.79864, 12.59114], ['15–60', '05:55', '23:30'], 'air'],
+      ['Atral', '07', 'Roma Anagnina (Metro A)', null, 'https://www.atral-lazio.com/', [41.79864, 12.59114]],
+      ['ATAC 520, 720', 'Aeroporto Ciampino', 'Cinecittà (Metro A), Laurentina (Metro B)', 1.5, 'https://www.atac.roma.it/biglietti-e-abbonamenti/app-atac-roma', [41.799, 12.59056]],
+      ['Astral Ciampino 5', 'Piazzale Leonardo da Vinci', 'Stazione Ciampino', 1.1, COTRALB, [41.799, 12.5906]],
+      ['Cotral', 'Via Appia', 'Roma Anagnina, Albano, Genzano, Velletri, Marino, Rocca di Papa, Latina, Nettuno', null, COTRALB, [41.7974, 12.5877]]],
+    treni: [['Trenitalia', 'Stazione Ciampino', 'Roma Termini, Frascati, Albano, Velletri, Cassino', null, TRENI, [41.8043, 12.5996]]],
+    altre: [['FlixBus', '04, 06', 'Salerno, Ancona, Bergamo, Milano, Urbino…', 'https://www.flixbus.it/'], ['Itabus', '05', 'Napoli', 'https://www.itabus.it/'], ['Fiumicino Express', '06', 'Napoli', 'https://www.fiumicinoexpress.com/'], ['Express Bus', '05, 06', 'Salerno', 'https://www.expressbus.it/'], ['Prontobus', '05', 'Pescara, Chieti', 'https://www.prontobusitalia.it/'], ['Clikbus', '05, 06', 'Pescara', 'https://www.clikbus.it/'], ['Gaspari Bus', '05, 06', 'San Benedetto del Tronto', 'https://www.gasparionline.it/'], ['Roma Linee', '05', 'Civitanova Marche', 'https://www.stefanomignani.it/'], ['Marino', '05', 'Gravina in Puglia']],
+    noleggio: ['Gli uffici sono in Via Mameli, nei parcheggi P6, P8 e P12. Ci arrivi con la navetta gratuita.', [41.79563, 12.58981], 'https://www.adr.it/pax-cia-noleggio-auto'],
+    sharing: ['Le auto sono nel parcheggio P5. Devi essere già iscritto.', [41.79808, 12.58911]],
+    navetta: 1, auto: 'https://www.adr.it/pax-cia-auto-e-moto' }
+};
+// partenze dall'aeroporto lette su adr.it il 26/12/2026 (Terravision da Ciampino cambia ogni giorno: solo la fascia)
+const ORE = {
+  sit: '00:15 00:40 01:15 07:15 07:45 07:55 08:15 08:30 08:50 09:05 09:25 09:40 10:00 10:25 10:40 10:55 11:10 11:25 11:45 12:00 12:25 12:30 12:45 13:00 13:15 13:45 14:00 14:15 14:30 15:00 15:15 15:30 15:50 16:30 17:00 17:20 17:40 18:00 18:15 18:30 19:00 19:30 20:00 20:30 20:45 21:00 21:25 21:45 22:00 22:30 23:00 23:30 23:50',
+  tam: '00:15 01:30 02:30 03:00 03:30 04:30 05:40 06:40 08:00 08:45 09:25 09:50 10:30 10:55 11:25 12:00 12:25 12:55 13:20 13:40 14:25 14:50 15:30 16:00 16:30 17:05 17:45 18:30 19:30 20:20 20:50 21:30 22:00 22:35 23:30',
+  ter: '00:30 05:10 06:10 06:30 06:50 07:10 07:30 07:50 08:10 08:30 08:45 09:10 09:30 09:50 10:10 10:30 10:50 11:10 11:30 12:05 12:10 12:30 12:50 13:30 13:50 14:10 14:30 15:05 15:10 15:30 15:50 16:20 16:30 16:50 17:10 17:30 18:10 18:15 18:30 18:50 19:30 19:50 20:10 20:30 20:50 21:15 21:30 21:50 22:10 22:50 23:30',
+  rab: '06:00 06:20 07:00 07:30 08:25 09:15 09:30 09:50 10:30 11:15 12:00 13:00 13:15 13:40 14:30 15:00 15:30 16:30 17:00 17:30 17:50 18:20 19:20 19:50 20:30 21:20 22:00 23:10 23:55',
+  rabc: '05:55 06:10 06:45 07:45 08:30 09:45 10:30 11:00 11:40 12:20 13:00 13:25 14:30 14:50 15:10 15:45 16:25 17:00 17:30 18:00 18:20 19:10 20:00 20:40 21:00 22:30',
+  air: '05:55 06:15 06:30 06:55 07:50 08:25 08:35 09:00 09:10 09:35 10:15 10:55 11:10 11:25 12:00 12:20 13:10 14:10 14:50 15:20 16:00 16:45 16:50 17:05 17:10 17:35 17:55 18:10 18:30 19:00 19:10 19:30 20:10 20:30 21:10 21:30 22:15 22:40 23:30',
+  airf: '06:00 06:55 07:35 08:10 08:30 08:55 09:50 10:45 11:57 12:30 13:20 14:00 14:30 14:50 15:20 16:25 17:30 18:30 19:20 19:45 21:00 21:30 22:05 22:30'
+};
+let scalo = 'fco';
+// distanza a piedi stimata: linea d'aria piu' un terzo
+const lunga = m => m < 1000 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toLocaleString(LOC, { maximumFractionDigits: 1 }) + ' km';
+const daUscita = (s, p) => L('circa {x} dal terminal', { x: `<b dir="ltr">${lunga(dist(...s.uscita, ...p) * 1300)}</b>` });
+const luogoG = q => `<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${Array.isArray(q) ? q.join(',') : encodeURIComponent(q)}">${L('Dove si trova')} ↗</a>`;
+const sito = (u, t) => u ? `<a target="_blank" rel="noopener" href="${u}">${t} ↗</a>` : '';
+const passa = (o, a, b, notte) => [o && L('ogni {n} min', { n: o }), a && L('dalle {a} alle {b}', { a, b }), notte && L('anche di notte')].filter(Boolean).join(', ');
+const festivo = g => { const [y, m, d] = g.split('-').map(Number); return new Date(y, m - 1, d).getDay() === 0 || ['1-1', '1-6', '4-25', '5-1', '6-2', '8-15', '11-1', '12-8', '12-25'].includes(m + '-' + d); };
+const minOra = x => +x.slice(0, 2) * 60 + +x.slice(3);
+// prossime partenze dopo un orario; con la durata anche l'arrivo stimato
+const partenze = (k, ora, n) => { const l = ORE[k].split(' '), i = l.findIndex(x => minOra(x) >= ora); return i < 0 ? l.slice(0, n) : [...l.slice(i), ...l.slice(0, i)].slice(0, n); };
+const orari = (k, ora, via) => k ? `<p class="ar-o"><strong>${L('Partenze')}</strong> ${partenze(k, ora, 3).map(x => `<b dir="ltr">${x}${via ? ' → ' + hm(minOra(x) + via) : ''}</b>`).join(' ')}</p><details class="via"><summary>${L('Tutti gli orari')}</summary><p dir="ltr">${ORE[k].split(' ').join(' &nbsp;')}</p></details>` : '';
+const rigaBus = (nome, dove, verso, prezzo, orari, link) => `<li><div class="ar-n"><strong translate="no">${nome}</strong>${prezzo ? `<b>${L('da {p}', { p: euro(prezzo) })}</b>` : ''}</div>${dove ? `<p>${dove}</p>` : ''}<p translate="no">→ ${verso}</p>${orari || ''}<div class="ar-l">${link}</div></li>`;
+const stallo = n => /^[\d, ]+$/.test(n) ? `<span class="ar-s">${L('Stallo {n}', { n })}</span>` : `<span translate="no">${n}</span>`;
+const pullman = (s, via, ora = adesso()) => `<ul class="ar">${s.bus.map(x => rigaBus(x[0], via ? '' : `${stallo(x[1])}, ${daUscita(s, x[11])}`, via || x[2], x[3], `<p>${[x[0].startsWith('SIT') && s === SCALI.cia ? '09:20, 11:00' : passa(...x.slice(4, 8)), L('tragitto circa {n} min', { n: x[10] })].filter(Boolean).join(', ')}</p>${via ? '' : orari(x[9], ora, x[10])}`, sito(x[8], L('Biglietti')) + (via ? '' : luogoG(x[11])))).join('')}</ul>`;
+const letto = s => `<p class="va">${L('Stalli e orari letti sul sito dell’aeroporto il {d}. Controlla prima di partire.', { d: lungo('2026-12-26') })} ${sito(s.fonte, 'adr.it')}</p>`;
+// nei risultati: bus diretti quando il viaggio e' fra un aeroporto e il centro di Roma
+function busDiretti(a, b, ora) {
+  const c = p => dist(p[2], p[3], 41.901, 12.501) < 4.5, s = Object.entries(SCALI).find(([, s]) => [a, b].some(p => dist(p[2], p[3], ...s.p) < 1.6)); if (!s) return '';
+  const parte = dist(a[2], a[3], ...s[1].p) < 1.6, tasto = `<button type="button" class="ar-t" data-scalo="${s[0]}">${L('Tutti i mezzi dell’aeroporto')}</button>`;
+  return c(parte ? b : a) ? `<article class="p"><h3>${L('Bus diretti per Roma')}${parte ? '' : ' ⇄'}</h3><details class="fo"><summary>Terravision, SIT, TAM, Rome Airport Bus</summary>${parte ? `<p>${L(s[1].stalli)}</p>` : ''}${pullman(s[1], parte ? '' : s[1].da.split(',')[0], ora)}${variano()}${letto(s[1])}</details>${tasto}</article>` : tasto;
+}
+function disegnaScalo() {
+  const s = SCALI[scalo], h = t => `<h3 class="ar-h">${t}</h3>`, loc = x => rigaBus(x[0], stallo(x[1]) + (dist(...s.uscita, ...x[5]) < 0.7 ? ', ' + daUscita(s, x[5]) : ''), x[2], x[3], x[6] ? `<p>${passa(...x[6])}. ${L('In 10 minuti alla stazione di Ciampino, poi treno per Roma Termini.')}</p>${orari(festivo(oggiG()) ? 'airf' : 'air', adesso(), 10)}` : x[8] ? `<p>${L('tragitto circa {n} min', { n: x[8] })}</p>` : '', sito(x[4], L('Biglietti')) + luogoG(x[5]));
+  $('scali').innerHTML = Object.entries(SCALI).map(([k, x]) => `<button type="button" data-scalo="${k}" aria-pressed="${k === scalo}">${L(x.t)}</button>`).join('');
+  $('nav-fco').hidden = scalo !== 'fco';
+  $('aer').innerHTML = `<button type="button" class="ar-t" data-cerca="${s.da}">${L('Cerca un percorso da qui')}</button> <button type="button" class="ar-t" data-nav="1">${L('Navette')}</button>
+${h(L('Bus diretti per Roma'))}<p>${L(s.stalli)} ${luogoG(s.mappa)}</p>${pullman(s)}
+${h('Cotral, ' + L('Altri bus'))}<ul class="ar">${s.locali.map(loc).join('')}</ul>
+${h(L('Treni'))}<ul class="ar">${s.treni.map(loc).join('')}</ul>
+${variano()}${letto(s)}
+${h('Taxi, NCC, Uber')}<p>${L('L’auto con conducente (NCC) va prenotata prima.')}</p><div class="tx" translate="no"><h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni(scalo === 'cia' ? [...TEL.castelli, ...TEL.roma] : TEL.roma)}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div></div>
+${h('Car sharing')}<p>${L(s.sharing[0])} ${daUscita(s, s.sharing[1])[0].toUpperCase() + daUscita(s, s.sharing[1]).slice(1)}.</p><div class="ar-l">${sito('https://enjoy.eni.com/', 'Enjoy')}${sito('https://www.free2move.com/', 'Free2move')}${luogoG(s.sharing[1])}</div>
+${h(L('Noleggio auto'))}<p>${L(s.noleggio[0])} ${daUscita(s, s.noleggio[1])[0].toUpperCase() + daUscita(s, s.noleggio[1]).slice(1)}.</p><div class="ar-l">${luogoG(s.noleggio[1])}${sito(s.noleggio[2], 'adr.it')}</div>
+${s.bici ? h(L('Bicicletta')) + `<p>${L('La ciclovia Pedalaria va dal Terminal 3 a Fiumicino in 3,5 km.')}</p><div class="ar-l">${luogoG('Pedalaria pista ciclabile aeroporto Fiumicino')}${sito('https://www.adr.it/bicicletta', 'adr.it')}</div>` : ''}
+${h(L('Auto e moto'))}${s.bici ? `<p>${L('Per accompagnare o prendere qualcuno, nell’area Kiss&Go hai 15 minuti gratuiti.')}</p>` : ''}<div class="ar-l">${sito(s.auto, 'adr.it')}</div>
+<details class="fo ar-a"><summary>${L('Bus per altre città')}</summary><ul class="ar">${s.altre.map(x => rigaBus(x[0], stallo(x[1]), x[2], null, '', sito(x[3], L('Biglietti')))).join('')}</ul></details>
+${s.navetta ? `<div class="nav" style="border-color:#eca91c"><h3>${L('Navetta gratuita')}</h3><div class="att"><b>12 min</b><span>${L('dalle {a} alle {b}', { a: '05:00', b: '24:00' })}</span></div><ol translate="no" class="ferm nf" style="--ente:#eca91c">${['Terminal arrivi e partenze', 'Parcheggio P5', 'Parcheggio P6<small>Autonoleggio</small>', 'Parcheggio P10', 'Parcheggio P11', 'Parcheggio P10', 'Parcheggio P8<small>Autonoleggio</small>', 'Parcheggio P5'].map((x, i) => `<li><span>${i + 1}</span><div>${x}</div></li>`).join('')}</ol><p>${L('Percorso preso dal cartello dell’aeroporto: può essere cambiato.')}</p></div>` : ''}`;
+}
+function mezziScalo() {
+  mezzi([['treno', '', 'Trenitalia'], ...(scalo === 'fco' ? [['leonardo', '', 'Leonardo Express']] : []), ['pullman', '', 'Pullman'], ['cotral', '', 'Cotral'], ...(scalo === 'cia' ? [['atac', '', 'ATAC'], ['astral', '', 'Astral']] : []), ['navetta', '', 'ADR'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['sharing', '', 'Car sharing'], ...(scalo === 'fco' ? [['bici', '', L('Bicicletta')]] : [])]); scenari([SCALI[scalo].scena]);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-scalo],[data-cerca],[data-nav]'); if (!b) return;
+  if (b.dataset.nav) return (scalo === 'fco' ? $('nav-fco') : $('aer').querySelector('.nav')).scrollIntoView();
+  if (b.dataset.cerca) { const l = luoghi.find(x => x[0] === b.dataset.cerca); document.querySelector('nav [data-v=percorso]').click(); if (l) scegli('da', l); scelta.a = null; $('a').value = ''; $('ris').innerHTML = ''; trovati = []; return; }
+  scalo = b.dataset.scalo; volo = [scalo, volo[1]]; $('voli').innerHTML = voli(); disegnaScalo(); if (b.classList.contains('ar-t')) document.querySelector('nav [data-v=navette]').click(); else mezziScalo();
+});
+// ---- fine aeroporti
+
 // traduce i testi fissi della pagina e ridisegna quelli variabili
 const fissi = [];
 { const salta = 'script,style,svg,option,#ris,#vr,#lr,#l-una,#lf,.sug,[translate=no]', w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { const x = n.data.trim(); if (x && !n.parentElement.closest(salta)) fissi.push([v => { n.data = n.data.replace(n.data.trim(), v); }, x]); }
   for (const a of ['placeholder', 'aria-label']) document.querySelectorAll(`[${a}]`).forEach(e => fissi.push([v => e.setAttribute(a, v), e.getAttribute(a)])); }
 function lingua() {
   document.documentElement.lang = LINGUA; document.documentElement.dir = LINGUA === 'ar' ? 'rtl' : 'ltr';
-  for (const [f, x] of fissi) f(L(x)); $('voli').innerHTML = voli(); filtri(); $('compra-i').innerHTML = variano() + compra(Object.keys(COMPRA)); $('taxi-i').innerHTML = `<h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni([...TEL.castelli, ...TEL.roma])}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div><p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>`; pulsanti(); ultima = '';
+  for (const [f, x] of fissi) f(L(x)); $('voli').innerHTML = voli(); disegnaScalo(); filtri(); $('compra-i').innerHTML = variano() + compra(Object.keys(COMPRA)); $('taxi-i').innerHTML = `<h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni([...TEL.castelli, ...TEL.roma])}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div><p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>`; pulsanti(); ultima = '';
   if (giorni.length) $('per').textContent = L('Orari disponibili fino al {d}.', { d: lungo(giorni.at(-1)) });
 }
 $('lingua').innerHTML = Object.entries(LINGUE).map(([k, v]) => `<option value="${k}" lang="${k}">${v}</option>`).join(''); $('lingua').value = LINGUA;
