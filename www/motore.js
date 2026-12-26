@@ -83,6 +83,20 @@ function vicino({ da, min }) {
   return [...vis.values()].map(v => ({ ...v, d: Math.round(v.d * 1.3), piedi: passi(v.d), ore: [...new Set(v.ore)].sort((a, b) => a - b).slice(0, 3) })).filter(v => v.ore.length).sort((a, b) => a.d - b.d || a.ore[0] - b.ore[0]).slice(0, 40);
 }
 
+// tabellone di una stazione: i treni che partono e che arrivano dalle fermate dei treni entro 400 metri, in ordine di orario
+function stazione({ da, min }) {
+  const P = new Map(), A = new Map();
+  for (const s of fermate.findStopsByLocation(da[2], da[3], 30, .4)) for (const r of orari.routesPassingThrough(s.id)) {
+    const x = orari.getServiceRouteInfo(r); if (x.type - 1 !== 2) continue;
+    const n = r.getNbStops(), verso = nomeF(r.stopId(n - 1)), viene = nomeF(r.stopId(0));
+    for (const i of r.stopRouteIndices(s.id)) for (let t = 0; t < r.getNbTrips(); t++) {
+      if (i < n - 1) { const o = r.departureFrom(i, t); if (o >= min) P.set(o + x.name + verso, { o, nome: x.name, tipo: 2, capo: verso, altra: r.arrivalAt(n - 1, t), fermata: s.name }); }
+      if (i > 0) { const o = r.arrivalAt(i, t); if (o >= min) A.set(o + x.name + viene, { o, nome: x.name, tipo: 2, capo: viene, altra: r.departureFrom(0, t), fermata: s.name }); }
+    }
+  }
+  const ord = m => [...m.values()].sort((a, b) => a.o - b.o).slice(0, 40);
+  return { partenze: ord(P), arrivi: ord(A) };
+}
 function pulisci(route) {
   const t = [];
   for (const l of route.legs) {
@@ -206,7 +220,7 @@ async function cerca(q) {
 onmessage = async e => {
   const q = e.data; if ('base' in q) { base = q.base; remoto = q.remoto || ''; return; }
   try {
-    if (q.cosa) { await caricaZ(q.giorno, q.zona || ''); return postMessage({ id: q.id, dati: { linee, mappa, linea: () => linea(q.nome), vicino: () => vicino(q) }[q.cosa]() }); }
+    if (q.cosa) { await caricaZ(q.giorno, q.zona || ''); return postMessage({ id: q.id, dati: { linee, mappa, linea: () => linea(q.nome), vicino: () => vicino(q), stazione: () => stazione(q) }[q.cosa]() }); }
     postMessage({ id: q.id, ok: 1, percorsi: q.da ? await cerca(q) : [], metri: q.da ? Math.round(metri(q.da[2], q.da[3], q.a[2], q.a[3]) * 1.3) : 0 }); }
   catch (err) { postMessage({ id: q.id, errore: String(err && err.message || err) }); }
 };

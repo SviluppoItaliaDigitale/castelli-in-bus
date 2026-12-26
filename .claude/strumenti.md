@@ -10,12 +10,13 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 |---|---|
 | `aggiorna.sh` | Mette in fila tutti i passi dell'aggiornamento notturno; se gli orari non tornano si ferma e resta online la versione di prima |
 | `scarica.py` | Scarica gli orari pubblici (Astral, Roma, Cotral, Trenitalia, Italo, FlixBus, BlaBlaCar Bus, navi, aziende delle altre città) |
+| `fonti.json` | Elenco delle fonti degli orari locali, zona per zona: da dove si scaricano, in che ordine si leggono, come si chiamano nell'app |
 | `giorni_utili.py` | Dice da quale giorno e per quanti giorni gli orari sono completi |
-| `prepara_gtfs.py` | Unisce gli orari in un archivio solo: il Lazio, oppure una delle cinque zone d'Italia |
+| `prepara_gtfs.py` | Unisce gli orari in un archivio solo: il Lazio, oppure una delle nove zone d'Italia; toglie le corse che due fonti pubblicano uguali |
 | `genera_orari.mjs` | Trasforma l'archivio nei file compatti che l'app legge (usa minotor) |
 | `posti.py` | Rilegge scuole, luoghi pubblici, frazioni e città da OpenStreetMap e Overture Maps |
 | `luoghi.py` | Prepara l'elenco dei luoghi che si possono cercare nell'app |
-| `zone.py` | Prepara le fermate di ogni zona d'Italia e la griglia che dice quale zona serve un punto |
+| `zone.py` | Prepara le fermate di ogni zona d'Italia, segna le stazioni dei treni e scrive la griglia che dice quale zona serve un punto |
 | `tabelloni.py` | Collega ogni stazione al suo tabellone ufficiale di RFI (legge solo l'elenco delle stazioni) |
 | `carburanti.py` | Legge i prezzi medi dei carburanti dal Ministero delle Imprese e del Made in Italy |
 | `aeroporti.py` | Rilegge le partenze dei bus per Roma dai siti di Rome Airport Bus e SIT Bus Shuttle |
@@ -41,6 +42,6 @@ Sono installati solo nel progetto, con la versione esatta, senza aggiornamento a
 |---|---|---|
 | GitHub Pages (questo repository) | Orari e dati aggiornati | file uguali per tutti |
 | Open-Meteo | Meteo nel disegno e avviso di maltempo | CC BY 4.0, sempre le stesse zone |
-| BusOne, `proxy.busone.app/trenitalia/siri-et.xml` | Binario e ritardo dei treni Trenitalia | gratis per privati ed enti senza scopo di lucro, solo usi non commerciali, con attribuzione; le altre organizzazioni devono chiedere il consenso scritto |
+| BusOne, `proxy.busone.app/trenitalia/siri-et.xml` | Binario e ritardo dei treni Trenitalia, nei percorsi e nel tabellone delle stazioni | gratis per privati ed enti senza scopo di lucro, solo usi non commerciali, con attribuzione; le altre organizzazioni devono chiedere il consenso scritto |
 | routing.openstreetmap.de (FOSSGIS) | Strada in auto, solo se la chiedi | partenza e arrivo vengono inviati al servizio |
-| RFI, Viaggiatreno, siti degli aeroporti e delle compagnie | Si aprono come collegamenti | l'app non copia i loro dati |
+| RFI, Viaggiatreno, siti degli aeroporti e delle compagnie, Google Voli | Si aprono come collegamenti | l'app non copia i loro dati |
