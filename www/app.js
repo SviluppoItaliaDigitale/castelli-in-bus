@@ -148,10 +148,14 @@ function costo(v) {
   }
   return voci;
 }
+// dove si comprano i biglietti: solo i canali ufficiali, letti il 26 dicembre 2026
+const COTRAL_SHOP = 'https://ecommerce.ticketing.cotralspa.it/app/purchase/home';
+const COMPRA = { ATAC: 'https://www.atac.roma.it/biglietti-e-abbonamenti/app-atac-roma', Cotral: COTRAL_SHOP, Astral: COTRAL_SHOP, Trenitalia: 'https://www.trenitalia.com/', 'Leonardo Express': 'https://www.trenitalia.com/' };
+const compra = l => `<div class="cp"><p><strong>${L('Compra i biglietti online')}</strong></p><div>${l.map(k => `<a target="_blank" rel="noopener" translate="no" href="${COMPRA[k]}">${k} ↗</a>`).join('')}</div>${l.includes('Astral') ? `<p>${L('Per le linee Astral scegli lo stesso Comune come origine e destinazione.')}</p>` : ''}</div>`;
 function prezzi(v) {
   const c = costo(v), noto = c.filter(x => x[1] !== null); if (!c.length) return '';
   const g = new Map(); for (const [k, p] of c) g.set(k, [...(g.get(k) || []), p]);
-  return `<p class="pz"><strong>${noto.length < c.length ? L('Prezzo non disponibile') : L('Biglietti: circa {p}', { p: euro(noto.reduce((n, x) => n + x[1], 0)) })}</strong> <span>${[...g].map(([k, p]) => esc(k) + ' ' + p.map(x => x === null ? '?' : euro(x)).join(' + ')).join(', ')}</span></p>`;
+  return `<p class="pz"><strong>${noto.length < c.length ? L('Prezzo non disponibile') : L('Biglietti: circa {p}', { p: euro(noto.reduce((n, x) => n + x[1], 0)) })}</strong> <span>${[...g].map(([k, p]) => esc(k) + ' ' + p.map(x => x === null ? '?' : euro(x)).join(' + ')).join(', ')}</span></p>${compra([...g.keys()].filter(k => COMPRA[k]))}`;
 }
 const km = n => n.toLocaleString(LOC, { maximumFractionDigits: n < 10 ? 1 : 0 }) + ' km';
 // taxi e Uber: si aprono solo se l'utente tocca il collegamento
@@ -401,7 +405,7 @@ const fissi = [];
   for (const a of ['placeholder', 'aria-label']) document.querySelectorAll(`[${a}]`).forEach(e => fissi.push([v => e.setAttribute(a, v), e.getAttribute(a)])); }
 function lingua() {
   document.documentElement.lang = LINGUA; document.documentElement.dir = LINGUA === 'ar' ? 'rtl' : 'ltr';
-  for (const [f, x] of fissi) f(L(x)); $('voli').innerHTML = voli(); filtri(); $('taxi-i').innerHTML = `<h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni([...TEL.castelli, ...TEL.roma])}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div><p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>`; pulsanti(); ultima = '';
+  for (const [f, x] of fissi) f(L(x)); $('voli').innerHTML = voli(); filtri(); $('compra-i').innerHTML = compra(Object.keys(COMPRA)); $('taxi-i').innerHTML = `<h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni([...TEL.castelli, ...TEL.roma])}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div><p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>`; pulsanti(); ultima = '';
   if (giorni.length) $('per').textContent = L('Orari disponibili fino al {d}.', { d: lungo(giorni.at(-1)) });
 }
 $('lingua').innerHTML = Object.entries(LINGUE).map(([k, v]) => `<option value="${k}" lang="${k}">${v}</option>`).join(''); $('lingua').value = LINGUA;
