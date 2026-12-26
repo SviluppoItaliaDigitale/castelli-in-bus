@@ -55,11 +55,11 @@ const scenePercorso = t => scenari([luogoScena(scelta.da[2], scelta.da[3]), ...t
 const SCENE = { Tutte: ['castelli', 'roma', 'fiumicino', 'gandolfo', 'viterbo', 'frascati', 'altolazio', 'mare', 'aniene', 'monti', 'ciampino'], Astral: ['castelli', 'genzano', 'albano', 'gandolfo', 'nemi', 'marino', 'velletri', 'altolazio', 'aniene', 'mare', 'monti'], Cotral: ['castelli', 'mare', 'altolazio', 'aniene', 'monti'], ATAC: ['roma'], Metro: ['roma'], Tram: ['roma'], Treni: ['roma', 'fiumicino', 'castelli', 'mare', 'altolazio'], 'Altri bus di Roma': ['roma'] };
 function testata(tratti) {
   // con un percorso si vedono solo i mezzi usati, compresi taxi, Uber e i tratti a piedi
-  const b = tratti.flatMap(t => t.taxi ? [['taxi', '', 'Taxi'], ['uber', '', 'Uber']] : t.bus || t.nav ? [[quale(t), quale(t) === 'metro' ? colore(t) : '', t.nav ? linea(t) : gestore(t)]] : t.min > 1 ? [['piedi', '', L('a piedi')]] : []);
+  const b = tratti.flatMap(t => t.taxi ? [['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber']] : t.bus || t.nav ? [[quale(t), quale(t) === 'metro' ? colore(t) : '', t.nav ? linea(t) : gestore(t)]] : t.min > 1 ? [['piedi', '', L('a piedi')]] : []);
   mezzi(b.length ? b : [['piedi', '', L('a piedi')]]);
 }
 // ogni mezzo in proporzione: riquadro [inizio, larghezza]; treni, metro e tram sul viadotto, gli altri sulla strada, in due file se sono tanti
-const VISTA = { taxi: [24, 104], uber: [24, 104], piedi: [55, 40] };
+const VISTA = { taxi: [24, 106], uber: [22, 108], piedi: [55, 40] };
 function mezzi(l) {
   const k = [...new Map(l.map(x => [x[0] + x[1], x])).values()], firma = k.join(); if (firma === ultima) return; ultima = firma;
   const su = k.filter(x => SU_ROTAIA.includes(x[0])).slice(0, 4), giu = k.filter(x => !SU_ROTAIA.includes(x[0])), largo = x => VISTA[x[0]]?.[1] || 150, due = giu.filter(x => !VISTA[x[0]]).length && giu.reduce((n, x) => n + largo(x), 0) > 420;
@@ -147,7 +147,7 @@ $('filtri').addEventListener('click', e => {
   filtri(); if (scelta.da && scelta.a) cerca();
 });
 // senza una ricerca il disegno mostra tutti i mezzi
-const riposo = () => { mezzi([['metro', colore({ bus: 1, ente: 'Atac', tipo: 1, n: 'MEA' }), 'Metro'], ['tram', '', 'Tram'], ['treno', '', 'Trenitalia'], ['leonardo', '', 'Leonardo Express'], ['cotral', '', 'Cotral'], ['atac', '', 'ATAC'], ['astral', '', 'Astral'], ['navetta', '', 'Fiumicino'], ['taxi', '', 'Taxi'], ['uber', '', 'Uber'], ['piedi', '', L('a piedi')]]); scenari(SCENE.Tutte); };
+const riposo = () => { mezzi([['metro', colore({ bus: 1, ente: 'Atac', tipo: 1, n: 'MEA' }), 'Metro'], ['tram', '', 'Tram'], ['treno', '', 'Trenitalia'], ['leonardo', '', 'Leonardo Express'], ['cotral', '', 'Cotral'], ['atac', '', 'ATAC'], ['astral', '', 'Astral'], ['navetta', '', 'Fiumicino'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['piedi', '', L('a piedi')]]); scenari(SCENE.Tutte); };
 // azzera: svuota partenza, destinazione, filtri e risultati e rimette giorno e ora di adesso
 $('azzera').addEventListener('click', () => {
   id++; scelta = { da: null, a: null }; trovati = []; $('da').value = $('a').value = ''; $('ris').innerHTML = '';
