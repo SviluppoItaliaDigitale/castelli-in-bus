@@ -20,7 +20,7 @@ const linea = t => t.nav ? t.nav : t.tipo === 1 && metro(t) ? 'Metro ' + t.n.sli
 const gestore = t => t.ente === 'Astral' ? 'Astral UdR ' + (t.udr || 4) : t.ente === 'Atac' ? 'ATAC' : t.ente === 'TROIANI' ? 'Troiani' : t.ente;
 const dett = t => t.ente === 'Cotral' ? 'Cotral, ' + t.area : t.ente === 'Trenitalia' ? 'Trenitalia → ' + t.area : gestore(t);
 
-const quale = t => t.taxi ? 'taxi' : t.nav ? 'navetta' : t.tipo === 1 ? 'metro' : t.tipo === 2 ? t.n === 'Leonardo Express' ? 'leonardo' : 'treno' : t.tipo === 0 ? 'tram' : t.ente === 'Astral' ? 'astral' : t.ente === 'Cotral' || t.ente === 'Trenitalia' ? 'cotral' : 'atac';
+const quale = t => t.taxi ? 'taxi' : t.nav ? 'navetta' : t.tipo === 1 ? 'metro' : t.tipo === 2 ? t.n === 'Leonardo Express' ? 'leonardo' : t.ente === 'Cotral' ? 'metromare' : 'treno' : t.tipo === 0 ? 'tram' : t.ente === 'Astral' ? 'astral' : t.ente === 'Cotral' || t.ente === 'Trenitalia' ? 'cotral' : 'atac';
 let ultima = '';
 // scenari: il paesaggio segue i luoghi del viaggio, dalla partenza ai cambi fino all'arrivo
 const dist = (a, b, c, d) => Math.hypot((d - b) * 82.9, (c - a) * 111.2);
@@ -100,7 +100,7 @@ function testata(tratti) {
 const VISTA = { taxi: [24, 106], uber: [22, 108], piedi: [55, 40] };
 function mezzi(l) {
   const k = [...new Map(l.map(x => [x[0] + x[1], x])).values()], firma = k.join(); if (firma === ultima) return; ultima = firma;
-  const su = k.filter(x => SU_ROTAIA.includes(x[0])).slice(0, 4), giu = k.filter(x => !SU_ROTAIA.includes(x[0])), largo = x => VISTA[x[0]]?.[1] || 150, due = giu.filter(x => !VISTA[x[0]]).length && giu.reduce((n, x) => n + largo(x), 0) > 420;
+  const su = k.filter(x => SU_ROTAIA.includes(x[0])).slice(0, 5), giu = k.filter(x => !SU_ROTAIA.includes(x[0])), largo = x => VISTA[x[0]]?.[1] || 150, due = giu.filter(x => !VISTA[x[0]]).length && giu.reduce((n, x) => n + largo(x), 0) > 420;
   const riga = (r, z, rot) => { $('mezzi').querySelector(r).innerHTML = z.map((x, i) => { const [a, w] = rot ? [0, 196] : VISTA[x[0]] || [0, 150]; return `<svg style="--i:${i};flex-basis:${w}px" viewBox="${a} 0 ${w} ${rot ? 44 : 58}">${x[0] === 'metro' ? METRO(x[1].split(';')[0]) : DIS[x[0]]}</svg>`; }).join(''); };
   $('mezzi').classList.toggle('due', !!due); riga('.bin', su, true); riga('.str', due ? giu.filter(x => !VISTA[x[0]]) : giu); riga('.pic', due ? giu.filter(x => VISTA[x[0]]) : []);
   $('mezzi').setAttribute('aria-label', [...new Set(k.map(x => x[2]))].join(', '));
@@ -198,7 +198,7 @@ $('filtri').addEventListener('click', e => {
   filtri(); if (scelta.da && scelta.a) cerca();
 });
 // senza una ricerca il disegno mostra tutti i mezzi
-const riposo = () => { mezzi([['metro', colore({ bus: 1, ente: 'Atac', tipo: 1, n: 'MEA' }), 'Metro'], ['tram', '', 'Tram'], ['treno', '', 'Trenitalia'], ['leonardo', '', 'Leonardo Express'], ['cotral', '', 'Cotral'], ['atac', '', 'ATAC'], ['astral', '', 'Astral'], ['navetta', '', 'Fiumicino'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['piedi', '', L('a piedi')]]); scenari(SCENE.Tutte); };
+const riposo = () => { mezzi([['metro', colore({ bus: 1, ente: 'Atac', tipo: 1, n: 'MEA' }), 'Metro'], ['tram', '', 'Tram'], ['metromare', '', 'Metromare'], ['treno', '', 'Trenitalia'], ['leonardo', '', 'Leonardo Express'], ['cotral', '', 'Cotral'], ['atac', '', 'ATAC'], ['astral', '', 'Astral'], ['navetta', '', 'Fiumicino'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['piedi', '', L('a piedi')]]); scenari(SCENE.Tutte); };
 // azzera: svuota partenza, destinazione, filtri e risultati e rimette giorno e ora di adesso
 $('azzera').addEventListener('click', () => {
   id++; scelta = { da: null, a: null }; trovati = []; $('da').value = $('a').value = ''; $('ris').innerHTML = '';
@@ -237,7 +237,10 @@ async function cerca(ev) {
   let min = h * 60 + m, gg = g; const ieri = giorni[giorni.indexOf(g) - 1]; if (h < 3 && ieri) { gg = ieri; min += 1440; }
   // navette di Fiumicino: passano a frequenza, quindi si aggiunge una stima di attesa e tragitto
   const nav = (l, o) => { if (!l[4]) return null; const n = Math.floor(o / 60) % 24, ogni = l[4] === 'Airport Line' || (n >= 1 && n < 5) ? 15 : 7; return { nav: l[4], ogni, via: 15, stima: ogni + 15 }; };
-  if (scelta.da[4] || scelta.a[4]) if (scelta.da[2] === scelta.a[2]) { const n = nav(scelta.da[4] ? scelta.da : scelta.a, min); testata([n]); scenari(['fiumicino']); R.innerHTML = `<article class="p"><h3>${n.nav}</h3><div class="or"><b>${L('ogni {n} min', { n: n.ogni })}</b><span>${L('gratis')}</span></div></article>` + (scelta.da[4] && scelta.a[4] ? avviso(L('Cambia navetta ai terminal.')) : ''); return; }
+  if (scelta.da[4] || scelta.a[4]) if (scelta.da[2] === scelta.a[2]) {
+    // stessa zona dell'aeroporto: una navetta, oppure due con il cambio al Parcheggio Terminal Scoperto
+    const n = [nav(scelta.da, min), nav(scelta.a, min)].filter(Boolean), l = n.filter((x, i) => !n.slice(0, i).some(y => y.nav === x.nav)); testata(l); scenari(['fiumicino']);
+    R.innerHTML = l.map(x => `<article class="p"><h3>${x.nav}</h3><div class="or"><b>${L('ogni {n} min', { n: x.ogni })}</b><span>${L('gratis')}</span></div></article>`).join('') + (l.length > 1 ? avviso(L('Cambia navetta al Parcheggio Terminal Scoperto.')) : l[0].nav === 'Airport Line' && n.length < 2 ? avviso(L('Devi andare ai Terminal partenze? Al Parcheggio Terminal Scoperto puoi passare alla Linea Parking.')) : ''); return; }
   const n1 = nav(scelta.da, min), n2 = nav(scelta.a, min), piu = verso === 'partenza' ? (n1?.stima || 0) : -(n2?.stima || 0);
   const mio = id + 1, x = await chiedi({ giorno: gg, da: scelta.da, a: scelta.a, min: min + piu, verso, modi }); if (id !== mio) return;
   if (x.errore) { R.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
