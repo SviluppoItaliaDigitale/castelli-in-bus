@@ -88,6 +88,7 @@ form{padding-block:20px 8px}
 .c{position:relative}
 label,.lab{display:block;font-size:14px;font-weight:600;color:var(--soft);margin-bottom:3px}
 input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border:1.500px solid var(--riga);border-radius:10px;background:var(--campo);padding:0 13px;font-size:17px;font-weight:600}
+.pr{margin-top:14px}
 #cambia{grid-column:2;grid-row:1/3;height:64px;border-radius:10px;border:1.500px solid var(--riga);display:grid;place-items:center}
 .sug{position:absolute;z-index:5;inset-inline:0 -56px;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--bg);border:1.500px solid var(--riga);border-radius:12px;box-shadow:0 14px 30px #3a0a1b40;max-height:300px;overflow:auto}
 .sug button{width:100%;text-align:start;padding:9px 10px;border-radius:8px;line-height:1.25}
@@ -117,6 +118,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 <div class="gm"><button type="button" id="apri-m"><svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1a8 8 0 0 0-8 8c0 5.500 8 12 8 12s8-6.500 8-12a8 8 0 0 0-8-8z" fill="currentColor"/><circle cx="10" cy="9" r="3" fill="var(--sole)"/></svg><span>Scegli sulla mappa</span></button><button type="button" id="gps">Usa la mia posizione</button></div>
 <div class="seg" role="group"><button type="button" id="m-p" aria-pressed="true">Parto alle</button><button type="button" id="m-a" aria-pressed="false">Arrivo entro</button></div>
 <div class="q"><div><label for="g">Giorno</label><input type="date" id="g" required></div><div><label for="o">Ora</label><input type="time" id="o" required></div></div>
+<div class="pr"><label for="primo">Parti con</label><select id="primo"></select></div>
 <details id="filtri" translate="no"></details>
 <div class="az"><button id="vai">Trova il percorso</button><button type="button" id="azzera">Azzera</button></div>
 </form>
@@ -162,7 +164,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 .filtri{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .filtri button{border:1.500px solid var(--riga);border-radius:10px;padding:0 13px;font-weight:600}
 .filtri [aria-pressed=true]{background:var(--vino);border-color:var(--vino);color:#fff}
-.due select{width:100%;height:50px;font:inherit;font-weight:600;color:inherit;background:var(--campo);border:1.500px solid var(--riga);border-radius:10px;padding:0 10px}
+.due select,.pr select{width:100%;height:50px;font:inherit;font-weight:600;color:inherit;background:var(--campo);border:1.500px solid var(--riga);border-radius:10px;padding:0 10px}
 .fs{min-height:32px;padding:2px 0;text-align:start;font-weight:600;width:100%}.qui{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}.qui button{background:var(--vino);color:#fff;border-radius:9px;padding:0 13px;font-weight:700}
 .due{display:grid;gap:12px;margin:14px 0}
 .ferm{list-style:none;margin:16px 0 0;padding:0}
@@ -226,7 +228,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 <p>I nomi delle fermate restano in italiano, come sui cartelli. Le traduzioni sono automatiche e possono contenere imprecisioni.</p>
 <p id="per" translate="no"></p>
 <h2 style="margin-top:28px">Fonti e licenze</h2>
-<ul translate="no"><li>Astral UdR <a href="https://udr2.astralspa.it/">2</a>, <a href="https://udr3.astralspa.it/">3</a>, <a href="https://udr4.astralspa.it/">4</a>, <a href="https://udr5.astralspa.it/">5</a>, <a href="https://udr6.astralspa.it/">6</a>, <a href="https://udr7.astralspa.it/">7</a>, <a href="https://udr10.astralspa.it/">10</a>, <a href="https://udr11.astralspa.it/">11</a>, <a href="https://udr.astralspa.it/abbonamenti/">Metrebus Plus</a></li><li><a href="https://romamobilita.it/">Roma Servizi per la Mobilità</a> (CC BY)</li><li><a href="https://busone.app">BusOne</a>, Cotral, Trenitalia, <a href="https://transitous.org/sources/">Transitous</a> (non-commercial)</li><li><a href="https://cotralspa.it/wp-content/uploads/2026/11/COTRAL_CARTA-DEI-SERVIZI_2026.pdf">Cotral 2026</a>, <a href="https://www.atac.roma.it/biglietti-e-abbonamenti">ATAC</a>, <a href="https://www.regione.lazio.it/sites/default/files/documentazione/2026/Allegato-6-sistema-tariffario-10-03-2026.pdf">Regione Lazio</a></li><li><a href="https://www.adr.it/pax-fco-autobus">Aeroporti di Roma</a>, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL)</li><li><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY)</li><li><a href="https://github.com/aubryio/minotor">minotor</a> (MIT), Archivo (SIL OFL)</li></ul>
+<ul translate="no"><li>Astral UdR <a href="https://udr2.astralspa.it/">2</a>, <a href="https://udr3.astralspa.it/">3</a>, <a href="https://udr4.astralspa.it/">4</a>, <a href="https://udr5.astralspa.it/">5</a>, <a href="https://udr6.astralspa.it/">6</a>, <a href="https://udr7.astralspa.it/">7</a>, <a href="https://udr10.astralspa.it/">10</a>, <a href="https://udr11.astralspa.it/">11</a>, <a href="https://udr.astralspa.it/abbonamenti/">Metrebus Plus</a></li><li><a href="https://romamobilita.it/">Roma Servizi per la Mobilità</a> (CC BY)</li><li><a href="https://busone.app">BusOne</a>, Cotral, Trenitalia, <a href="https://transitous.org/sources/">Transitous</a> (non-commercial)</li><li><a href="https://cotralspa.it/wp-content/uploads/2026/11/COTRAL_CARTA-DEI-SERVIZI_2026.pdf">Cotral 2026</a>, <a href="https://www.atac.roma.it/biglietti-e-abbonamenti">ATAC</a>, <a href="https://www.regione.lazio.it/sites/default/files/documentazione/2026/Allegato-6-sistema-tariffario-10-03-2026.pdf">Regione Lazio</a></li><li><a href="https://www.adr.it/pax-fco-autobus">Aeroporti di Roma</a>, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></li><li><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY)</li><li><a href="https://github.com/aubryio/minotor">minotor</a> (MIT), Archivo (SIL OFL)</li></ul>
 <h2 style="margin-top:28px" translate="no">Privacy</h2>
 <p>Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate a nessuno. Le ultime ricerche restano solo su questo dispositivo.</p>
 <p>Se tocchi Uber o la ricerca di un taxi, i luoghi del viaggio passano a quel servizio.</p>

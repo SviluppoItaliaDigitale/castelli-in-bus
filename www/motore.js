@@ -80,31 +80,58 @@ function pulisci(route) {
   }
   return t;
 }
-function cerca({ da, a, min, verso, modi }) {
+// mezzo scelto per il primo tratto
+const PRIMO = { treno: (e, t) => t === 2 || e === 'Trenitalia', metro: (e, t) => t === 1, tram: (e, t) => t === 0, cotral: (e, t) => e === 'Cotral' && t === 3, astral: e => e === 'Astral', atac: (e, t) => t === 3 && !['Cotral', 'Astral', 'Trenitalia'].includes(e) };
+const TIPO = { treno: 2, metro: 1, tram: 0 };
+function cerca({ da, a, min, verso, modi, primo }) {
+  const giusto = primo && PRIMO[primo], corsa = r => { const x = orari.getServiceRouteInfo(r); return giusto(x.name.split('|')[0], x.type - 1) && r.getNbTrips() > 0; }, serve = s => orari.routesPassingThrough(s.id).some(r => corsa(r) && r.stopRouteIndices(s.id).some(i => i < r.getNbStops() - 1));
+  modi = modi || [0, 1, 2, 3]; if (giusto && !modi.includes(TIPO[primo] ?? 3)) modi = [...modi, TIPO[primo] ?? 3];
   // senza fermate a portata di piedi si allarga la ricerca: l'ultimo tratto diventa in taxi
   const cercaF = (p, n, r) => { for (const k of [r, 1.5, 4, 10, 25]) { const v = fermate.findStopsByLocation(p[2], p[3], n, k); if (v.length) return v; } return []; };
-  const A = cercaF(da, 60, .6), B = cercaF(a, 150, .5), tratto = d => d < 40 ? { min: 0 } : d > 1800 ? { taxi: 1, km: d * 1.35 / 1000, min: 5 + Math.round(d * 1.35 / 1000 * 1.8) } : { min: passi(d) };
+  const A = giusto ? [1, 2.5, 6, 15, 30].reduce((v, k) => v.length ? v : fermate.findStopsByLocation(da[2], da[3], k < 3 ? 150 : 1500, k).filter(serve), []) : cercaF(da, 60, .6), B = cercaF(a, 150, .5), tratto = d => d < 40 ? { min: 0 } : d > 1800 ? { taxi: 1, km: d * 1.35 / 1000, min: 5 + Math.round(d * 1.35 / 1000 * 1.8) } : { min: passi(d) };
   if (!A.length || !B.length) return [];
   // al massimo tre punti di partenza distinti: il motore collega da solo le fermate vicine a ciascuno
   const S = []; for (const s of A) if (S.length < 3 && S.every(k => metri(k.lat, k.lon, s.lat, s.lon) > 180)) S.push(s);
   const arrivi = new Set(B.map(s => s.id));
   const inizio = verso === 'arrivo' ? Math.max(0, min - 300) : min, fine = verso === 'arrivo' ? min : min + 200, tutti = new Map();
+  const aggiungi = t => {
+    const b = t.filter(x => x.bus); if (!b.length || (giusto && !giusto(b[0].ente, b[0].tipo))) return;
+    const i = t.indexOf(b[0]), j = t.lastIndexOf(b[b.length - 1]);
+    // i minuti a piedi iniziali e finali si contano dal luogo scelto, non dalla fermata usata per la ricerca
+    const w0 = metri(b[0].fa[0], b[0].fa[1], da[2], da[3]), X0 = tratto(w0), prima = X0.min;
+    const ult = b[b.length - 1]; const wf = metri(ult.fb[0], ult.fb[1], a[2], a[3]); const XF = tratto(wf), dopo = XF.min;
+    const parte = b[0].p - prima, arriva = ult.r + dopo;
+    if (parte < inizio || (verso === 'arrivo' && arriva > min)) return;
+    const mezzo = t.slice(i, j + 1), km = (X0.km || 0) + (XF.km || 0), piedi = (X0.taxi ? 0 : prima) + (XF.taxi ? 0 : dopo) + mezzo.filter(x => !x.bus).reduce((n, x) => n + x.min, 0);
+    const v = { parte, arriva, durata: arriva - parte, cambi: b.length - 1, piedi, tratti: [...(prima ? [{ ...X0, a: b[0].da, q0: [da[2], da[3]], q1: b[0].fa }] : []), ...mezzo, ...(dopo ? [{ ...XF, a: a[0], fine: 1, q0: ult.fb, q1: [a[2], a[3]] }] : [])] };
+    v.costo = (verso === 'arrivo' ? (min - parte) : (arriva - min)) + v.durata * .35 + v.cambi * 9 + v.piedi * .8 + (km ? 15 + km * 4 : 0);
+    const k = b.map(x => x.ente + x.n + x.p).join(); if (!(tutti.get(k)?.costo <= v.costo)) tutti.set(k, v);
+  };
   for (const s of S) {
     for (const cambi of [0, 1, 2, 4]) {
-      const res = router.rangeRoute(new RangeQuery.Builder().from(s.id).to(arrivi).departureTime(inizio).lastDepartureTime(fine).maxTransfers(cambi).minTransferTime(3).transportModes(new Set((modi || [0, 1, 2, 3]).map(x => x + 1))).build());
+      const res = router.rangeRoute(new RangeQuery.Builder().from(s.id).to(arrivi).departureTime(inizio).lastDepartureTime(fine).maxTransfers(cambi).minTransferTime(3).transportModes(new Set(modi.map(x => x + 1))).build());
       for (const r of res.routes()) {
-        const t = pulisci(r), b = t.filter(x => x.bus); if (!b.length) continue;
-        const i = t.indexOf(b[0]), j = t.lastIndexOf(b[b.length - 1]);
-        // i minuti a piedi iniziali e finali si contano dal luogo scelto, non dalla fermata usata per la ricerca
-        const w0 = metri(b[0].fa[0], b[0].fa[1], da[2], da[3]), X0 = tratto(w0), prima = X0.min;
-        const ult = b[b.length - 1]; const wf = metri(ult.fb[0], ult.fb[1], a[2], a[3]); const XF = tratto(wf), dopo = XF.min;
-        const parte = b[0].p - prima, arriva = ult.r + dopo;
-        if (parte < inizio || (verso === 'arrivo' && arriva > min)) continue;
-        const mezzo = t.slice(i, j + 1), km = (X0.km || 0) + (XF.km || 0), piedi = (X0.taxi ? 0 : prima) + (XF.taxi ? 0 : dopo) + mezzo.filter(x => !x.bus).reduce((n, x) => n + x.min, 0);
-        const v = { parte, arriva, durata: arriva - parte, cambi: b.length - 1, piedi, tratti: [...(prima ? [{ ...X0, a: b[0].da, q0: [da[2], da[3]], q1: b[0].fa }] : []), ...mezzo, ...(dopo ? [{ ...XF, a: a[0], fine: 1, q0: ult.fb, q1: [a[2], a[3]] }] : [])] };
-        v.costo = (verso === 'arrivo' ? (min - parte) : (arriva - min)) + v.durata * .35 + v.cambi * 9 + v.piedi * .8 + (km ? 15 + km * 4 : 0);
-        const k = b.map(x => x.ente + x.n + x.p).join(); if (!(tutti.get(k)?.costo <= v.costo)) tutti.set(k, v);
+        aggiungi(pulisci(r));
       }
+    }
+  }
+  // il motore preferisce altri mezzi: si sale comunque su quello scelto e si continua da dove conviene scendere
+  if (giusto && !tutti.size) {
+    const cand = [];
+    for (const s of S) { const x0 = tratto(metri(s.lat, s.lon, da[2], da[3])).min;
+      for (const r of orari.routesPassingThrough(s.id)) if (corsa(r)) for (const i of r.stopRouteIndices(s.id)) {
+        const f = Array.from({ length: r.getNbStops() - i - 1 }, (_, k) => fermate.findStopById(r.stopId(i + 1 + k))), T = [];
+        for (let t = 0; t < r.getNbTrips(); t++) { const p = r.departureFrom(i, t); if (p >= inizio + x0 && p <= fine) T.push([p, t]); }
+        T.sort((x, y) => x[0] - y[0]); const limite = min - metri(s.lat, s.lon, a[2], a[3]) / 400 - 20;
+        for (const [p, t] of verso === 'arrivo' ? T.filter(x => x[0] <= limite).slice(-2) : T.slice(0, 2)) {
+          const v = f.map((y, k) => { const o = r.arrivalAt(i + 1 + k, t); return { y, o, voto: (verso === 'arrivo' ? o - p + (min - p) * .3 : o) + metri(y.lat, y.lon, a[2], a[3]) / 350 }; }).sort((x, y) => x.voto - y.voto);
+          for (const c of v.slice(0, 2)) cand.push({ ...c, s, p, info: orari.getServiceRouteInfo(r) });
+        } } }
+    const visti = new Set(); cand.sort((x, y) => x.voto - y.voto);
+    for (const c of cand) { const k = c.y.id + '-' + c.p; if (visti.has(k)) continue; visti.add(k); if (visti.size > 10) break;
+      const [primaCorsa] = pulisci({ legs: [{ from: c.s, to: c.y, route: c.info, departureTime: c.p, arrivalTime: c.o }] });
+      if (arrivi.has(c.y.id) || metri(c.y.lat, c.y.lon, a[2], a[3]) < 1500) aggiungi([primaCorsa]);
+      if (!arrivi.has(c.y.id)) for (const cambi of [0, 2]) for (const r of router.rangeRoute(new RangeQuery.Builder().from(c.y.id).to(arrivi).departureTime(c.o + 2).lastDepartureTime(c.o + 75).maxTransfers(cambi).minTransferTime(3).transportModes(new Set(modi.map(x => x + 1))).build()).routes()) { const t = pulisci(r), b = t.find(x => x.bus); if (b && !(b.n === primaCorsa.n && b.ente === primaCorsa.ente && b.area === primaCorsa.area)) aggiungi([primaCorsa, ...t]); }
     }
   }
   const l = [...tutti.values()].sort((x, y) => x.costo - y.costo), scelti = [];

@@ -193,6 +193,10 @@ function filtri() {
   const b = (d, on, t) => `<button type="button" ${d} aria-pressed="${on}">${esc(maiu(t))}</button>`;
   $('filtri').innerHTML = `<summary>${L('Filtri')}${modi.length < 4 || ordina !== 'Consigliato' ? ' •' : ''}</summary><div class="filtri">${[[3, L('Autobus')], [2, L('Treni')], [1, 'Metro'], [0, 'Tram']].map(([m, t]) => b(`data-m="${m}"`, modi.includes(m), t)).join('')}</div><div class="filtri">${['Consigliato', 'viaggio più breve', 'meno cambi', 'cammini meno', 'più economico'].map(o => b(`data-o="${o}"`, o === ordina, L(o))).join('')}</div>`;
 }
+// mezzo con cui iniziare il viaggio
+let primo = '';
+const mezziPrimi = () => { $('primo').innerHTML = [['', L('Qualsiasi mezzo')], ['cotral', L('Autobus') + ' Cotral'], ['atac', L('Autobus') + ' ATAC (Roma)'], ['astral', L('Autobus') + ' Astral'], ['treno', L('Treno')], ['metro', 'Metro'], ['tram', 'Tram']].map(([k, t]) => `<option value="${k}"${k === primo ? ' selected' : ''}>${esc(maiu(t))}</option>`).join(''); };
+$('primo').addEventListener('change', e => { primo = e.target.value; if (scelta.da && scelta.a) cerca(); });
 $('filtri').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.o) ordina = b.dataset.o; else { const m = +b.dataset.m, n = modi.includes(m) ? modi.filter(x => x !== m) : [...modi, m]; if (!n.length) return; modi = n; }
@@ -203,7 +207,7 @@ const riposo = () => { mezzi([['metro', colore({ bus: 1, ente: 'Atac', tipo: 1, 
 // azzera: svuota partenza, destinazione, filtri e risultati e rimette giorno e ora di adesso
 $('azzera').addEventListener('click', () => {
   id++; scelta = { da: null, a: null }; trovati = []; $('da').value = $('a').value = ''; $('ris').innerHTML = '';
-  modi = [0, 1, 2, 3]; ordina = 'Consigliato'; filtri(); $('m-p').click();
+  modi = [0, 1, 2, 3]; ordina = 'Consigliato'; primo = ''; mezziPrimi(); filtri(); $('m-p').click();
   $('g').value = oggiG(); $('o').value = hm(adesso()); riposo(); scrollTo(0, 0);
 });
 let scioperi = null;
@@ -238,13 +242,17 @@ async function cerca(ev) {
   let min = h * 60 + m, gg = g; const ieri = giorni[giorni.indexOf(g) - 1]; if (h < 3 && ieri) { gg = ieri; min += 1440; }
   // navette di Fiumicino: passano a frequenza, quindi si aggiunge una stima di attesa e tragitto
   const nav = (l, o) => { if (!l[4]) return null; if (l[4] === 'Navetta Ciampino') return { nav: l[4], ogni: 12, via: 10, stima: 22 }; const n = Math.floor(o / 60) % 24, ogni = l[4] === 'Airport Line' || (n >= 1 && n < 5) ? 15 : 7; return { nav: l[4], ogni, via: 15, stima: ogni + 15 }; };
-  if (scelta.da[4] || scelta.a[4] || scelta.da[5] || scelta.a[5]) if (scelta.da[2] === scelta.a[2]) {
+  if (scelta.da[4] || scelta.a[4] || scelta.da[5] || scelta.a[5] || scelta.da[7] || scelta.a[7]) if (scelta.da[2] === scelta.a[2]) {
+    if (!scelta.da[5] && !scelta.a[5]) {
+      const fco = scelta.da[2] < 41.796, k = fco ? traFermate(scelta.da, scelta.a, n => nav([0, 0, 0, 0, n], min).ogni) : !scelta.da[4] && !scelta.a[4] ? `<article class="p"><h3>${L('Consigliata')}</h3><p>${L('a piedi')}</p></article>` : '';
+      if (fco || k) { const u = ['Linea Parking', 'Airport Line'].filter(x => k.includes(x)); testata(u.length ? u.map(x => ({ nav: x })) : [{ min: 5 }]); scenari([luogoScena(scelta.da[2], scelta.da[3])]); R.innerHTML = k || avviso(L('Nessun collegamento trovato. Prova un altro orario o una fermata vicina.')); return; }
+    }
     // stessa zona dell'aeroporto: una navetta, oppure due con il cambio al Parcheggio Terminal Scoperto
     const n = [nav(scelta.da, min), nav(scelta.a, min)].filter(Boolean), l = n.filter((x, i) => !n.slice(0, i).some(y => y.nav === x.nav)); if (scelta.da[5] || scelta.a[5]) { const k = traNavette(scelta.da, scelta.a), u = ['Linea Parking', 'Airport Line', 'Navetta Ciampino'].filter(x => k.includes(x)); testata(u.length ? u.map(x => ({ nav: x })) : [{ min: 5 }]); scenari([luogoScena(scelta.da[2], scelta.da[3])]); R.innerHTML = k; return; }
     testata(l); scenari([luogoScena(scelta.da[2], scelta.da[3])]);
     R.innerHTML = l.map(x => `<article class="p"><h3>${x.nav}</h3><div class="or"><b>${L('ogni {n} min', { n: x.ogni })}</b><span>${L('gratis')}${x.ogni === 12 ? ', ' + L('dalle {a} alle {b}', { a: '05:00', b: '24:00' }) : ''}</span></div></article>`).join('') + (l.length > 1 ? avviso(L('Cambia navetta al Parcheggio Terminal Scoperto.')) : l[0].nav === 'Airport Line' && n.length < 2 ? avviso(L('Devi andare ai Terminal partenze? Al Parcheggio Terminal Scoperto puoi passare alla Linea Parking.')) : ''); return; }
   const n1 = nav(scelta.da, min), n2 = nav(scelta.a, min), piu = verso === 'partenza' ? (n1?.stima || 0) : -(n2?.stima || 0);
-  const mio = id + 1, x = await chiedi({ giorno: gg, da: scelta.da, a: scelta.a, min: min + piu, verso, modi }); if (id !== mio) return;
+  const mio = id + 1, x = await chiedi({ giorno: gg, da: scelta.da, a: scelta.a, min: min + piu, verso, modi, primo }); if (id !== mio) return;
   if (x.errore) { R.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
   const l = x.percorsi, prezzo = v => costo(v).reduce((n, y) => n + (y[1] ?? 50), 0);
   for (const v of l) {
@@ -254,17 +262,56 @@ async function cerca(ev) {
   }
   const chiave = { 'viaggio più breve': v => v.durata, 'meno cambi': v => v.cambi * 1e4 + v.durata, 'cammini meno': v => v.piedi * 1e4 + v.durata, 'più economico': v => prezzo(v) * 1e4 + v.durata }[ordina]; if (chiave) l.sort((p, q) => chiave(p) - chiave(q));
   trovati = l; testata(l[0]?.tratti || []); scenePercorso(l[0]?.tratti || []);
-  const nota = l.length ? '' : avviso(L('Nessun collegamento trovato. Prova un altro orario o una fermata vicina.'));
+  const nota = l.length ? '' : avviso(L(primo ? 'Nessun percorso inizia con questo mezzo: provane un altro.' : 'Nessun collegamento trovato. Prova un altro orario o una fermata vicina.'));
   const vicino = x.metri <= 2500 ? `<article class="p"><h3>${L('a piedi')}</h3><div class="or"><b>${minuti(Math.max(1, Math.round(x.metri / 75)))}</b><span>${(x.metri / 1000).toLocaleString(LOC, { maximumFractionDigits: 1 })} km</span></div></article>` : '';
   const t = motivi(l); if (chiave && l.length) t[0] = L(ordina)[0].toUpperCase() + L(ordina).slice(1); R.innerHTML = avvisoScioperi(g) + voli(scelta.da, scelta.a) + busDiretti(scelta.da, scelta.a, h * 60 + m) + nota + (l.length ? '' : taxi([scelta.da[2], scelta.da[3]], [scelta.a[2], scelta.a[3]], 'Qui i mezzi pubblici non arrivano: completa il viaggio in taxi.')) + vicino + l.map((v, i) => carta(v, t[i], i)).join('') + `<p class="stato" style="font-size:14px">${L('Orari e prezzi sono indicativi: non siamo responsabili di errori di alcun genere.')}</p>`;
   const u = [[scelta.da, scelta.a], ...(mem.get('recenti') || []).filter(r => !(r[0][0] === scelta.da[0] && r[1][0] === scelta.a[0]))].slice(0, 4); mem.set('recenti', u);
 }
 const lungo = g => { const [y, m, d] = g.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }); };
 
+// ---- ricerca dei luoghi: ignora le parole di servizio, capisce le abbreviazioni e, se non trova nulla, tollera errori di battitura
+const SERVIZIO = new Set('di del dello della dei degli delle dell a al allo alla ai agli alle all il lo la i gli le l un una in per da dal dalla fermata e ed the to of'.split(' '));
+const SIGLE = [[/\bp (zza|za|zzale)\b|\bpza\b|\bpzza\b/, 'piazza'], [/\bv le\b/, 'viale'], [/\bv\b/, 'via'], [/\bc so\b/, 'corso'], [/\bl (go|rgo)\b/, 'largo'], [/\bstaz ne\b|\bstaz\b|\bfs\b/, 'stazione'], [/\bosp\b/, 'ospedale'], [/\bs\b/, 'san santa santo sant'], [/\bss\b/, 'santi santissima santissimo'], [/\bg\b/, 'giovanni'], [/\bf lli\b/, 'fratelli'], [/\bcimit\b/, 'cimitero']];
+const indice = (x, altro = '') => { const n = norm(x[0]); x.n = n; x.k = ' ' + n + ' ' + SIGLE.filter(y => y[0].test(n)).map(y => y[1]).join(' ') + (altro ? ' ' + altro : ''); };
+let paroleLuoghi = null;
+// distanza tra due parole, contando una coppia di lettere scambiate come un solo errore; si ferma oltre il massimo
+function errori(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let p2, p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i]; let min = i;
+    for (let j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1); if (c[j] < min) min = c[j]; }
+    if (min > max) return max + 1; p2 = p; p = c;
+  }
+  return p[b.length];
+}
+function simili(w) {
+  paroleLuoghi ||= [...new Set(luoghi.flatMap(l => l.k.split(' ')))].filter(x => x.length > 2);
+  const max = w.length < 4 ? 0 : w.length < 8 ? 1 : 2; if (!max) return [];
+  const v = []; for (const x of paroleLuoghi) { const d = Math.min(errori(w, x, max), x.length > w.length ? errori(w, x.slice(0, w.length), max) : 9); if (d <= max) v.push([d, x]); }
+  const m = Math.min(...v.map(x => x[0])); return v.filter(x => x[0] === m).map(x => x[1]);
+}
 function trova(q) {
-  const t = norm(q).split(' ').filter(Boolean); if (!t.length) return luoghi.filter(l => l[1] === 'Centri').slice(0, 8);
-  const v = []; for (const l of luoghi) { const n = l.n; if (t.every(w => n.includes(w))) v.push([(l[1] === 'Centri' ? -100 : l[1] === 'Azienda' ? (t[0].length > 2 && (' ' + n).includes(' ' + t[0]) ? -90 : 0) : l[1] === 'Astral' ? -8 : 0) + (n.startsWith(t[0]) ? -20 : 0) + (t.every(w => (' ' + n).includes(' ' + w)) ? -15 : 0) + n.length / 10, l]); }
-  return v.sort((a, b) => a[0] - b[0]).slice(0, 8).map(x => x[1]);
+  let t = norm(q).split(' ').filter(Boolean); if (!t.length) return luoghi.filter(l => l[1] === 'Centri').slice(0, 8);
+  const u = t.filter((w, i) => !SERVIZIO.has(w) || (i === t.length - 1 && t.length === 1)); if (u.length) t = u;
+  const PESO = { Centri: -100, ADR: -97, Noto: -97, Paese: -85, Luogo: -70, Astral: -8 };
+  const cerca = (g, minimo) => {
+    const v = [], w0 = g[0][0];
+    for (const l of luoghi) {
+      const k = l.k; let si = 0, inizio = 0;
+      for (const w of g) { if (w.some(x => k.includes(x))) si++; if (w.some(x => k.includes(' ' + x))) inizio++; }
+      if (si < minimo) continue;
+      v.push([(l[1] === 'Azienda' ? (w0.length > 2 && k.includes(' ' + w0) ? -90 : 0) : PESO[l[1]] || 0) - (si - g.length) * -300 + (l.n.startsWith(w0) ? -20 : 0) + (/^(fiumicino|ciampino) aeroporto( terminal)?$/.test(l.n) ? -45 : /^\w+ aeroporto terminal/.test(l.n) ? -30 : 0) + (inizio === g.length ? -40 : 0) + (g.every(w => w.some(x => k.includes(' ' + x + ' '))) ? -35 : 0) + l.n.length / 10, l]);
+    }
+    return v.sort((a, b) => a[0] - b[0]).slice(0, 8).map(x => x[1]);
+  };
+  let g = t.map(w => [w]), v = cerca(g, g.length); if (v.length) return v;
+  g = t.map(w => luoghi.some(l => l.k.includes(w)) ? [w] : simili(w)).filter(w => w.length); if (!g.length) return [];
+  v = cerca(g, g.length); if (v.length) return v;
+  // nessun luogo ha tutte le parole: contano di più quelle rare, come il nome del paese, e si ignorano numeri civici e lettere sole
+  g = g.filter(w => w[0].length > 2); if (!g.length) return [];
+  const raro = g.map(w => Math.log(luoghi.length / (1 + luoghi.filter(l => w.some(x => l.k.includes(' ' + x))).length)));
+  return luoghi.map(l => [g.reduce((n, w, i) => n + (w.some(x => l.k.includes(' ' + x)) ? raro[i] : 0), 0) + (l[1] === 'Centri' ? .5 : 0) - l.n.length / 200, l]).filter(x => x[0] > .5).sort((a, b) => b[0] - a[0]).slice(0, 8).map(x => x[1]);
 }
 for (const k of ['da', 'a', 'vq']) {
   const I = $(k), U = $('s-' + k); let on = -1, voci = [];
@@ -273,7 +320,7 @@ for (const k of ['da', 'a', 'vq']) {
   const mostra = () => {
     const rec = I.value && scelta[k]?.[0] !== I.value ? [] : [...new Map((mem.get('recenti') || []).flat().map(l => [l[0], l])).values()].slice(0, 4);
     const base = trova(scelta[k]?.[0] === I.value ? '' : I.value); voci = [...rec, ...base.filter(l => !rec.some(r => r[0] === l[0]))].slice(0, 9);
-    U.innerHTML = voci.map((l, i) => `<li role="option"><button type="button" tabindex="-1" data-i="${i}">${esc(l[0])}<small>${l[1] === 'Centri' ? L('Luogo principale') : l[1] === 'Treno' ? L('Stazione') : l[1] === 'Azienda' ? L('Aziende e uffici') : L('Fermata') + (l[1] === 'Mappa' ? '' : ' ' + l[1])}</small></button></li>`).join('') || '<li style="padding:10px">' + L('Nessun luogo trovato') + '</li>';
+    U.innerHTML = voci.map((l, i) => `<li role="option"><button type="button" tabindex="-1" data-i="${i}">${esc(l[0])}<small>${/^(Centri|Paese)$/.test(l[1]) ? L('Luogo principale') : l[1] === 'Treno' ? L('Stazione') : l[1] === 'Azienda' ? L('Aziende e uffici') : /^(Luogo|Noto)$/.test(l[1]) ? L('Luogo pubblico') : L('Fermata') + (l[1] === 'Mappa' ? '' : l[1] === 'ADR' ? ', ' + (l[4] || 'Terminal') : ' ' + l[1])}</small></button></li>`).join('') || '<li style="padding:10px">' + L('Nessun luogo trovato') + '</li>';
     U.hidden = false; I.setAttribute('aria-expanded', 'true'); on = -1;
   };
   I.addEventListener('focus', () => { I.select(); mostra(); }); I.addEventListener('input', mostra);
@@ -533,13 +580,32 @@ const fermaAz = (l, arrivo) => l[6] || (l[4] === 'Linea Parking' ? ZONA[l[5]][2]
 const aPiediDa = (s, z) => `<p>${L('a piedi')}, ${daUscita(s, ZONA[z][1])}</p>`;
 let azDa = 'T';
 // le aziende dentro gli aeroporti diventano mete della ricerca principale
-const luoghiAziende = () => Object.entries(AZIENDE).flatMap(([k, l]) => { const q = luoghi.find(x => x[0] === SCALI[k].da); return l.filter(([n, z]) => ZONA[z][1] && !['hgi', 'mus', 'zar', 'pos'].includes(z)).map(([n, z, d]) => { const x = [`${n} (${L(SCALI[k].t)})`, 'Azienda', q[2], q[3], consiglia('T', z)[0]?.[0], z, /P8|P12/.test(d) ? 'Parcheggio P8' : '']; x.n = norm(n); return x; }); });
+const luoghiAziende = () => Object.entries(AZIENDE).flatMap(([k, l]) => { const q = luoghi.find(x => x[0] === SCALI[k].da); return l.filter(([n, z]) => ZONA[z][1] && !['hgi', 'mus', 'zar', 'pos'].includes(z)).map(([n, z, d]) => { const x = [`${n} (${L(SCALI[k].t)})`, 'Azienda', q[2], q[3], consiglia('T', z)[0]?.[0], z, /P8|P12/.test(d) ? 'Parcheggio P8' : '']; indice(x, k === 'fco' ? 'fco fiumicino leonardo da vinci' : 'cia ciampino'); return x; }); });
+// tutte le fermate delle navette come luoghi di partenza e di arrivo: [aeroporto, nome, linea, fermata, altre parole]
+const FERME = [
+  ['fco', 'Terminal 1 partenze', '', 'Terminal 1 partenze', 't1 check in imbarchi'], ['fco', 'Terminal 1 arrivi', '', 'Terminal 1 arrivi', 't1'], ['fco', 'Terminal 3 partenze', '', 'Terminal 3 partenze', 't3 check in imbarchi'], ['fco', 'Terminal 3 arrivi', '', 'Terminal 3 arrivi', 't3 bus station stalli pullman'],
+  ['fco', 'Parcheggio Terminal Scoperto, PR8 e PR10', 'Linea Parking', 'Parcheggio Terminal Scoperto', 'airport line cambio navetta'], ['fco', 'Via Remotti, ADR e PR10', 'Airport Line', 'Via Remotti', ''], ['fco', 'Linate, PR5, Chiesa, Vigili del Fuoco', 'Airport Line', 'Linate', 'carabinieri polizia vvf caserma'],
+  ['cia', 'terminal partenze', '', 'Terminal', 'cia imbarchi'], ['cia', 'terminal arrivi', '', 'Terminal', 'cia'], ['cia', 'parcheggio P5', 'Navetta Ciampino', 'Parcheggio P5', ''], ['cia', 'parcheggio P10', 'Navetta Ciampino', 'Parcheggio P10', ''], ['cia', 'parcheggio P11', 'Navetta Ciampino', 'Parcheggio P11', '']];
+const luoghiNavette = () => FERME.map(([k, n, linea, f, altro]) => { const q = luoghi.find(x => x[0] === SCALI[k].da), x = [(k === 'fco' ? 'Fiumicino aeroporto, ' : 'Ciampino aeroporto, ') + n, 'ADR', q[2], q[3], linea, '', '', f]; indice(x, k === 'fco' ? 'fco leonardo da vinci navetta ' + altro : 'cia pastine navetta ' + altro); return x; });
+// da un terminal o da una fermata delle navette a un'altra, a Fiumicino: linea unica, cambio al Terminal Scoperto o a piedi
+const NOMI = { 'parcheggio Lunga Sosta': 'Parcheggio viola', 'PR19, Poste Italiane': 'PR19 Poste Italiane', 'uffici direzionali ADR e ITA Airways': 'ADR uffici direzionali', 'Via Zara, Guardia di Finanza': 'Via Zara', 'PR17 e PR18, varco 5': 'PR17 e PR18', 'Via Santoro, NPU': 'Via Santoro' }, SCOPERTO = 'Parcheggio Terminal Scoperto', GIRO = ['Terminal 1 partenze', 'Terminal 3 partenze', 'Terminal 1 arrivi', 'Terminal 3 arrivi'];
+function traFermate(da, a, ogni) {
+  const f = l => l[7] || (l[4] ? NOMI[l[0].replace(/^Fiumicino, /, '')] || l[0].replace(/^Fiumicino, /, '') : 'Terminal 3 arrivi'), linee = l => { const x = f(l); return x === SCOPERTO || x === 'Terminal 3 arrivi' ? ['Linea Parking', 'Airport Line'] : l[4] ? [l[4]] : ['Linea Parking']; };
+  const x = f(da), y = f(a), P = passoNav, ol = v => `<ol class="az-p">${v.map(t => `<li>${t}</li>`).join('')}</ol>`, tra = (n, i, j) => [P([n, i], 'Sali a'), P([n, j])], piedi = L('a piedi')[0].toUpperCase() + L('a piedi').slice(1);
+  const box = (v, usate) => `<article class="p"><h3>${L('Consigliata')}</h3>${v}<p class="az-f">${usate.map(n => `<span class="t" translate="no" style="--ente:${COL[n]}">${n}</span> <b>${L('ogni {n} min', { n: ogni(n) })}</b>, ${L('gratis')}`).join('<br>')}</p></article>`;
+  if (x === y) return '';
+  const T = z => GIRO.includes(z); if (T(x) && T(y)) { const v = GIRO.indexOf(x) < GIRO.indexOf(y); return `<article class="p"><h3>${L('Consigliata')}</h3><p>${piedi}</p></article>` + (v ? box(ol(tra('Linea Parking', x, y)), ['Linea Parking']).replace(L('Consigliata'), L('In alternativa')) : ''); }
+  const c = linee(da).filter(n => linee(a).includes(n)); if (c.length) return c.slice(0, 1).map(n => box(ol(tra(n, x, y)), [n])).join('');
+  // da un terminal l'Airport Line si prende agli arrivi del Terminal 3
+  if (T(x) && linee(a)[0] === 'Airport Line') return box(ol([`${piedi} → <strong translate="no">Terminal 3 arrivi</strong>`, ...tra('Airport Line', 'Terminal 3 arrivi', y)]), ['Airport Line']);
+  const n1 = linee(da)[0], n2 = linee(a)[0]; return box(ol([...tra(n1, x, SCOPERTO), ...tra(n2, SCOPERTO, y)]), [n1, n2]);
+}
 // stessa zona dell'aeroporto: come spostarsi con le navette da un luogo a un'azienda, o viceversa
 function traNavette(da, a) {
   const k = !da[5] && da[4] === 'Linea Parking' ? 'P' : da[4] === 'Airport Line' ? 'H' : 'T', s = da[2] > 41.796 ? SCALI.cia : SCALI.fco, p = [];
   if (da[5] && a[5] && da[4] && da[4] !== 'Navetta Ciampino') return `<article class="p"><h3>${L('Consigliata')}</h3><p>${passoNav(['Airport Line', ZONA[da[5]][3]], 'Sali a')}</p><p>${passoNav(['Airport Line', ZONA[a[5]][3]], 'Scendi a', a[5])}</p><p class="va">${L('Fermata consigliata in base alla posizione: verifica prima di partire.')}</p></article>`;
   if (da[5] && da[4]) p.push(`<p>${passoNav([da[4], da[6] || (da[4] === 'Linea Parking' ? ZONA[da[5]][2] : da[4] === 'Airport Line' ? ZONA[da[5]][4] || ZONA[da[5]][3] : 'Parcheggio ' + ZONA[da[5]][2])], 'Sali a')}</p>`);
-  if (a[5]) { const c = consiglia(k, a[5]).map(x => a[6] ? [x[0], a[6]] : x); p.push(c.length ? passiNav(c, a[5]) : aPiediDa(s, a[5])); } else if (a[4] && a[4] !== da[4]) p.push(avviso(L('Cambia navetta al Parcheggio Terminal Scoperto.')));
+  if (a[5]) { const c = consiglia(k, a[5]).map(x => a[6] ? [x[0], a[6]] : x); if (da[7] && c.length && s === SCALI.fco) p.push(`<p>${passoNav([c[0][0], c[0][0] === 'Airport Line' ? 'Terminal 3 arrivi' : da[7]], 'Sali a')}</p>`); p.push(c.length ? passiNav(c, a[5]) : aPiediDa(s, a[5])); } else if (a[7] && da[4] && s === SCALI.fco) p.push(da[4] === 'Linea Parking' || a[7] === 'Terminal 3 arrivi' ? `<p>${passoNav([da[4], a[7]])}</p>` : `<p>${passoNav([da[4], SCOPERTO])}</p><p>${passoNav(['Linea Parking', SCOPERTO], 'Sali a')}</p><p>${passoNav(['Linea Parking', a[7]])}</p>`); else if (a[4] && a[4] !== da[4]) p.push(avviso(L('Cambia navetta al Parcheggio Terminal Scoperto.')));
   return `<article class="p"><h3>${L('Consigliata')}</h3>${p.join('')}<p class="va">${L('Fermata consigliata in base alla posizione: verifica prima di partire.')}</p></article>`;
 }
 function elencoAziende() {
@@ -590,7 +656,7 @@ const fissi = [];
   for (const a of ['placeholder', 'aria-label']) document.querySelectorAll(`[${a}]`).forEach(e => fissi.push([v => e.setAttribute(a, v), e.getAttribute(a)])); }
 function lingua() {
   document.documentElement.lang = LINGUA; document.documentElement.dir = LINGUA === 'ar' ? 'rtl' : 'ltr';
-  for (const [f, x] of fissi) f(L(x)); $('voli').innerHTML = voli(); disegnaScalo(); filtri(); $('compra-i').innerHTML = variano() + compra(Object.keys(COMPRA)); $('taxi-i').innerHTML = `<h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni([...TEL.castelli, ...TEL.roma])}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div><p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>`; pulsanti(); ultima = '';
+  for (const [f, x] of fissi) f(L(x)); $('voli').innerHTML = voli(); disegnaScalo(); mezziPrimi(); filtri(); $('compra-i').innerHTML = variano() + compra(Object.keys(COMPRA)); $('taxi-i').innerHTML = `<h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni([...TEL.castelli, ...TEL.roma])}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div><p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>`; pulsanti(); ultima = '';
   if (giorni.length) $('per').textContent = L('Orari disponibili fino al {d}.', { d: lungo(giorni.at(-1)) });
 }
 $('lingua').innerHTML = Object.entries(LINGUE).map(([k, v]) => `<option value="${k}" lang="${k}">${v}</option>`).join(''); $('lingua').value = LINGUA;
@@ -609,7 +675,7 @@ leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 9e5);
   try {
     const B = await scegliBase(), leggi = async f => { const n = B + f; let c = null; try { c = B && await caches.open('orari'); } catch {} try { const r = await fetch(n, { cache: 'no-cache' }); if (!r.ok) throw 0; if (c) await c.put(n, r.clone()); return r.json(); } catch (e) { const v = c && await c.match(n); if (v) return v.json(); throw e; } };
     const [l, g] = await Promise.all([leggi('luoghi.json'), leggi('dati/giorni.json')]);
-    scioperi = await leggi('scioperi.json').catch(() => null); luoghi = l; luoghi.forEach(x => { x.n = norm(x[0]); }); luoghi.push(...luoghiAziende()); giorni = g;
+    scioperi = await leggi('scioperi.json').catch(() => null); luoghi = l; luoghi.forEach(x => indice(x, /^Fiumicino( aeroporto)?,/.test(x[0]) ? 'fco aeroporto leonardo da vinci ' + (x[4] ? 'navetta' : '') : x[0].startsWith('Ciampino aeroporto') ? 'cia pastine' : '')); luoghi.push(...luoghiAziende(), ...luoghiNavette()); giorni = g;
     const d = new Date(), oggi = iso(d); $('g').min = giorni[0]; $('g').max = giorni.at(-1);
     $('g').value = giorni.includes(oggi) ? oggi : giorni[0]; $('o').value = hm(d.getHours() * 60 + d.getMinutes());
     lingua();

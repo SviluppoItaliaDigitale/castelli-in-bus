@@ -48,7 +48,8 @@ def altro(f, pre, scegli, nomef):
     ok = {}
     for q in L('stops.txt'):
         la, lo = float(q['stop_lat']), float(q['stop_lon']); b = q['stop_id'].split(':')[0]
-        if 41.2 < la < 42.6 and 11.6 < lo < 13.4: ok[q['stop_id']] = b; stops.setdefault(pre + b, (nomef(q['stop_name']), la, lo))
+        if 41.15 < la < 42.95 and 11.3 < lo < 14.1:  # tutto il Lazio, Cassinate compreso
+            ok[q['stop_id']] = b; stops.setdefault(pre + b, (nomef(q['stop_name']), la, lo))
     R = {x['route_id']: x for x in L('routes.txt')}; T = {t['trip_id']: t for t in L('trips.txt') if att.get(t['service_id'])}; seq = {}
     for t in L('stop_times.txt'):
         if t['trip_id'] in T and t['stop_id'] in ok: seq.setdefault(t['trip_id'], []).append((int(t['stop_sequence']), t['arrival_time'], t['departure_time'], pre + ok[t['stop_id']]))

@@ -38,7 +38,24 @@ for f in sorted(glob.glob(K + '/udr-*.json')):
     for a, v in sorted(m.items()):
         if not a or a.startswith('Roma') or (a not in aree and len(v) < 12): continue
         F = max(v, key=lambda y: y[0])[1]; n = re.sub(r'\s+', ' ', F[1]).strip(' ,'); n = minusc(n) if n == n.upper() else n
-        out.append([f'{a}, {n}', 'Centri', F[3], F[4]])
+        out.append([a if n.lower() == a.lower() else f'{a}, {n}', 'Centri', F[3], F[4]])
+# un luogo principale per ogni comune del Lazio: la fermata piu' servita vicino al centro. Posizioni da OpenStreetMap (ODbL), in comuni.json
+from math import cos, radians, hypot
+QUI = os.path.dirname(os.path.abspath(__file__)); km = lambda a, b, c, d: hypot(a - c, (b - d) * cos(radians(a))) * 111.2
+corse = collections.Counter(x[3] for x in csv.reader(io.TextIOWrapper(zipfile.ZipFile(sys.argv[1]).open('stop_times.txt'), 'utf-8')))
+P = [(q, x[1], float(x[2]), float(x[3])) for q, x in r.items() if corse[q]]; fatti = {re.sub(r' centro$', '', x[0].split(',')[0]).lower().replace('’', "'") for x in out if len(x) < 5}; vuoti = []
+for c, la, lo in json.load(open(QUI + '/comuni.json')):
+    if c.lower() in fatti: continue
+    v = [(km(la, lo, x[2], x[3]), x) for x in P if abs(x[2] - la) < .06 and abs(x[3] - lo) < .08]; v = [y for y in v if y[0] < 6]
+    if not v: vuoti.append(c); out.append([c, 'Centri', la, lo]); continue
+    d0 = min(y[0] for y in v)
+    x = max((y for y in v if y[0] <= max(d0 + .3, .9)), key=lambda y: (corse[y[1][0]] ** .5) * (1.6 if re.search(r'piazza|p\.?z?za|largo|centro|municipio|comune', y[1][1], re.I) else .3 if re.search(r'\bist|scuol|cimit|liceo|curva|bivio', y[1][1], re.I) else 1) / (1 + 2 * y[0]))[1]
+    n = re.sub(r'\s+', ' ', x[1]).strip(' ,'); n = bello(n) if x[0][0] == 'R' and n == n.upper() else re.sub(r'\s*\(' + re.escape(c) + r'\)$', '', n, flags=re.I); n = minusc(n) if n == n.upper() else n
+    n = re.sub(r'^' + re.escape(c) + r'\s*[|,-]\s*', '', n, flags=re.I).strip()
+    n = '' if n.lower() == c.lower() else n; out.append([c + (', ' + n if n else ''), 'Centri', x[2], x[3]])
+if vuoti: print('comuni senza fermate vicine:', ', '.join(vuoti))
+# ospedali, universita', monumenti, centri commerciali e altri luoghi molto cercati. Posizioni da OpenStreetMap (ODbL)
+out += [[n, t, la, lo] for n, la, lo, t in json.load(open(QUI + '/posti.json'))]
 for i, n, la, lo in r.values():
     la, lo = float(la), float(lo)
     if not (41 < la < 43) or len(n.strip()) < 2: continue
@@ -48,3 +65,7 @@ for i, n, la, lo in r.values():
     else: g[n, e].append((la, lo))
 for (n, e), v in sorted(g.items()): out += [[n, e, la, lo] for la, lo in v]
 open(sys.argv[2], 'w').write('[\n' + ',\n'.join(json.dumps(x, ensure_ascii=False) for x in out) + '\n]'); print(len(out))
+
+# controllo: ogni comune del Lazio deve essere trovabile
+manca = [c for c, *_ in json.load(open(QUI + '/comuni.json')) if not any(x[0].lower().replace('’', "'").startswith(c.lower()) for x in out)]
+if manca: sys.exit('comuni mancanti: ' + ', '.join(manca))

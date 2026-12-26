@@ -7,3 +7,4 @@ node_modules/
 .env
 android/local.properties
 www/dati/
+__pycache__/
