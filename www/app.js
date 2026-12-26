@@ -216,7 +216,7 @@ function scegli(k, l) { scelta[k] = l; $(k).value = l[0]; }
 function carta(v, titolo, i) {
   const strip = v.tratti.map(t => t.bus || t.nav ? `<span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span>` : t.taxi ? '<span class="t" style="--ente:#f4d548;--testo:#24121a">Taxi</span>' : t.min > 1 ? `<span class="pi">${L('a piedi')} ${minuti(t.min)}</span>` : '').join('');
   const fasi = v.tratti.map((t, k) => t.nav
-    ? `<li style="--ente:${colore(t)}"><time>${hm(t.p)}</time><div>${k ? (t.nav === 'Navetta Ciampino' ? 'Ciampino aeroporto' : 'Fiumicino aeroporto, terminal') : esc(scelta.da[0])}<br><span class="t">${linea(t)}</span><small>${L('Attesa fino a {n} min', { n: t.ogni })}, ${k && /Cargo City/.test(scelta.a[0]) ? L('tragitto oltre 15 min, passando dall’Hilton') : L('tragitto circa {n} min', { n: t.via })}</small></div></li>` : t.bus
+    ? `<li style="--ente:${colore(t)}"><time>${hm(t.p)}</time><div>${k ? (t.nav === 'Navetta Ciampino' ? 'Ciampino aeroporto' : 'Fiumicino aeroporto, terminal') : esc(scelta.da[0])}<br><span class="t">${linea(t)}</span>${(k ? scelta.a : scelta.da)[5] ? ' ' + L(k ? 'Scendi a' : 'Sali a') + ` <strong translate="no">${esc(fermaAz(k ? scelta.a : scelta.da, !!k))}</strong>` : ''}<small>${L('Attesa fino a {n} min', { n: t.ogni })}, ${k && (/Cargo City/.test(scelta.a[0]) || ['car', 'spe', 'ser'].includes(scelta.a[5])) ? L('tragitto oltre 15 min, passando dall’Hilton') : L('tragitto circa {n} min', { n: t.via })}</small></div></li>` : t.bus
     ? `<li style="--ente:${colore(t)}"><time>${hm(t.p)}</time><div>${nome(t.da)}<br><span class="t">${esc(linea(t))}</span><small>${esc(dett(t))}, ${dur(t.r - t.p)}, <b dir="ltr">${lunga(t.m * 1.1)}</b>. ${L('Scendi alle {o}, fermata {x}', { o: hm(t.r), x: nome(t.a) })}</small>${t.via?.length ? `<details class="via"><summary>${L('Fermate intermedie: {n}', { n: t.via.length })}</summary><ul>${t.via.map(f => `<li><time>${hm(f[1])}</time> ${nome(f[0])}</li>`).join('')}</ul></details>` : ''}</div></li>`
     : t.taxi ? `<li style="--ente:#d9b400"><time>${hm(k ? v.arriva - t.min : v.parte)}</time><div>${k ? '' : esc(scelta.da[0]) + '<br>'}<span class="t" style="--ente:#f4d548;--testo:#24121a">Taxi</span> ${km(t.km)}, ${minuti(t.min)}<small>→ ${t.fine ? esc(t.a) : nome(t.a)}</small>${taxi(t.q0, t.q1, 'Qui i mezzi pubblici non arrivano: completa il viaggio in taxi.')}</div></li>`
     : t.min > 0 ? `<li class="f"><span></span><div>${L('A piedi circa {n} min fino a {x}', { n: t.min, x: t.fine ? esc(t.a) : nome(t.a) })}, <b dir="ltr">${lunga(t.m ?? t.min * 75)}</b>${t.min >= 15 && t.q0 ? taxi(t.q0, t.q1, 'A piedi è lontano: puoi prendere un taxi.') : ''}</div></li>` : '').join('');
@@ -238,9 +238,10 @@ async function cerca(ev) {
   let min = h * 60 + m, gg = g; const ieri = giorni[giorni.indexOf(g) - 1]; if (h < 3 && ieri) { gg = ieri; min += 1440; }
   // navette di Fiumicino: passano a frequenza, quindi si aggiunge una stima di attesa e tragitto
   const nav = (l, o) => { if (!l[4]) return null; if (l[4] === 'Navetta Ciampino') return { nav: l[4], ogni: 12, via: 10, stima: 22 }; const n = Math.floor(o / 60) % 24, ogni = l[4] === 'Airport Line' || (n >= 1 && n < 5) ? 15 : 7; return { nav: l[4], ogni, via: 15, stima: ogni + 15 }; };
-  if (scelta.da[4] || scelta.a[4]) if (scelta.da[2] === scelta.a[2]) {
+  if (scelta.da[4] || scelta.a[4] || scelta.da[5] || scelta.a[5]) if (scelta.da[2] === scelta.a[2]) {
     // stessa zona dell'aeroporto: una navetta, oppure due con il cambio al Parcheggio Terminal Scoperto
-    const n = [nav(scelta.da, min), nav(scelta.a, min)].filter(Boolean), l = n.filter((x, i) => !n.slice(0, i).some(y => y.nav === x.nav)); testata(l); scenari([luogoScena(scelta.da[2], scelta.da[3])]);
+    const n = [nav(scelta.da, min), nav(scelta.a, min)].filter(Boolean), l = n.filter((x, i) => !n.slice(0, i).some(y => y.nav === x.nav)); if (scelta.da[5] || scelta.a[5]) { const k = traNavette(scelta.da, scelta.a), u = ['Linea Parking', 'Airport Line', 'Navetta Ciampino'].filter(x => k.includes(x)); testata(u.length ? u.map(x => ({ nav: x })) : [{ min: 5 }]); scenari([luogoScena(scelta.da[2], scelta.da[3])]); R.innerHTML = k; return; }
+    testata(l); scenari([luogoScena(scelta.da[2], scelta.da[3])]);
     R.innerHTML = l.map(x => `<article class="p"><h3>${x.nav}</h3><div class="or"><b>${L('ogni {n} min', { n: x.ogni })}</b><span>${L('gratis')}${x.ogni === 12 ? ', ' + L('dalle {a} alle {b}', { a: '05:00', b: '24:00' }) : ''}</span></div></article>`).join('') + (l.length > 1 ? avviso(L('Cambia navetta al Parcheggio Terminal Scoperto.')) : l[0].nav === 'Airport Line' && n.length < 2 ? avviso(L('Devi andare ai Terminal partenze? Al Parcheggio Terminal Scoperto puoi passare alla Linea Parking.')) : ''); return; }
   const n1 = nav(scelta.da, min), n2 = nav(scelta.a, min), piu = verso === 'partenza' ? (n1?.stima || 0) : -(n2?.stima || 0);
   const mio = id + 1, x = await chiedi({ giorno: gg, da: scelta.da, a: scelta.a, min: min + piu, verso, modi }); if (id !== mio) return;
@@ -248,7 +249,7 @@ async function cerca(ev) {
   const l = x.percorsi, prezzo = v => costo(v).reduce((n, y) => n + (y[1] ?? 50), 0);
   for (const v of l) {
     const a = nav(scelta.da, v.parte), b = nav(scelta.a, v.arriva);
-    if (a) { v.tratti.unshift({ ...a, p: v.parte - a.stima }); v.parte -= a.stima; } if (b) { v.tratti.push({ ...b, p: v.arriva }); v.arriva += b.stima; }
+    if (a) { v.tratti.unshift({ ...a, p: v.parte - a.stima }); v.parte -= a.stima; } if (b) { v.tratti.forEach(t => { if (t.fine) t.a = b.nav === 'Navetta Ciampino' ? 'Ciampino aeroporto' : 'Fiumicino aeroporto, terminal'; }); v.tratti.push({ ...b, p: v.arriva }); v.arriva += b.stima; }
     v.durata = v.arriva - v.parte; v.cambi += (a ? 1 : 0) + (b ? 1 : 0);
   }
   const chiave = { 'viaggio più breve': v => v.durata, 'meno cambi': v => v.cambi * 1e4 + v.durata, 'cammini meno': v => v.piedi * 1e4 + v.durata, 'più economico': v => prezzo(v) * 1e4 + v.durata }[ordina]; if (chiave) l.sort((p, q) => chiave(p) - chiave(q));
@@ -262,7 +263,7 @@ const lungo = g => { const [y, m, d] = g.split('-').map(Number); return new Date
 
 function trova(q) {
   const t = norm(q).split(' ').filter(Boolean); if (!t.length) return luoghi.filter(l => l[1] === 'Centri').slice(0, 8);
-  const v = []; for (const l of luoghi) { const n = l.n; if (t.every(w => n.includes(w))) v.push([(l[1] === 'Centri' ? -100 : l[1] === 'Astral' ? -8 : 0) + (n.startsWith(t[0]) ? -20 : 0) + (t.every(w => (' ' + n).includes(' ' + w)) ? -15 : 0) + n.length / 10, l]); }
+  const v = []; for (const l of luoghi) { const n = l.n; if (t.every(w => n.includes(w))) v.push([(l[1] === 'Centri' ? -100 : l[1] === 'Azienda' ? (t[0].length > 2 && (' ' + n).includes(' ' + t[0]) ? -90 : 0) : l[1] === 'Astral' ? -8 : 0) + (n.startsWith(t[0]) ? -20 : 0) + (t.every(w => (' ' + n).includes(' ' + w)) ? -15 : 0) + n.length / 10, l]); }
   return v.sort((a, b) => a[0] - b[0]).slice(0, 8).map(x => x[1]);
 }
 for (const k of ['da', 'a', 'vq']) {
@@ -272,7 +273,7 @@ for (const k of ['da', 'a', 'vq']) {
   const mostra = () => {
     const rec = I.value && scelta[k]?.[0] !== I.value ? [] : [...new Map((mem.get('recenti') || []).flat().map(l => [l[0], l])).values()].slice(0, 4);
     const base = trova(scelta[k]?.[0] === I.value ? '' : I.value); voci = [...rec, ...base.filter(l => !rec.some(r => r[0] === l[0]))].slice(0, 9);
-    U.innerHTML = voci.map((l, i) => `<li role="option"><button type="button" tabindex="-1" data-i="${i}">${esc(l[0])}<small>${l[1] === 'Centri' ? L('Luogo principale') : l[1] === 'Treno' ? L('Stazione') : L('Fermata') + (l[1] === 'Mappa' ? '' : ' ' + l[1])}</small></button></li>`).join('') || '<li style="padding:10px">' + L('Nessun luogo trovato') + '</li>';
+    U.innerHTML = voci.map((l, i) => `<li role="option"><button type="button" tabindex="-1" data-i="${i}">${esc(l[0])}<small>${l[1] === 'Centri' ? L('Luogo principale') : l[1] === 'Treno' ? L('Stazione') : l[1] === 'Azienda' ? L('Aziende e uffici') : L('Fermata') + (l[1] === 'Mappa' ? '' : ' ' + l[1])}</small></button></li>`).join('') || '<li style="padding:10px">' + L('Nessun luogo trovato') + '</li>';
     U.hidden = false; I.setAttribute('aria-expanded', 'true'); on = -1;
   };
   I.addEventListener('focus', () => { I.select(); mostra(); }); I.addEventListener('input', mostra);
@@ -476,7 +477,9 @@ const PIAZZALE = {
 let scalo = 'fco';
 // distanza a piedi stimata: linea d'aria piu' un terzo
 const lunga = m => m < 1000 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toLocaleString(LOC, { maximumFractionDigits: 1 }) + ' km';
-const daUscita = (s, p) => L('circa {x} dal terminal', { x: `<b dir="ltr">${lunga(dist(...s.uscita, ...p) * 1300)}</b>` });
+// percorsi a piedi misurati su OpenStreetMap (routing.openstreetmap.de, 26/12/2026) dove la linea d'aria inganna
+const MISURE = { '41.7937,12.2508': 260, '41.7946,12.25245': 300, '41.7936,12.2517': 260, '41.79416,12.25456': 660, '41.79808,12.58911': 320, '41.79646,12.58871': 460, '41.79563,12.58981': 570, '41.7974,12.5877': 330, '41.79737,12.59137': 250 };
+const daUscita = (s, p) => L('circa {x} dal terminal', { x: `<b dir="ltr">${lunga(MISURE[p.join()] || dist(...s.uscita, ...p) * 1300)}</b>` });
 const luogoG = q => `<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${Array.isArray(q) ? q.join(',') : encodeURIComponent(q)}">${L('Dove si trova')} ↗</a>`;
 const sito = (u, t) => u ? `<a target="_blank" rel="noopener" href="${u}">${t} ↗</a>` : '';
 const passa = (o, a, b, notte) => [o && L('ogni {n} min', { n: o }), a && L('dalle {a} alle {b}', { a, b }), notte && L('anche di notte')].filter(Boolean).join(', ');
@@ -501,7 +504,7 @@ const ZONA = {
   tu1: ['Torre Uffici 1 (EPUA 1)', [41.7937, 12.2508], 'Terminal 3 arrivi', 'Terminal 3 arrivi'], tu2: ['Torre Uffici 2 (EPUA 2)', [41.7946, 12.25245], 'Terminal 3 arrivi', 'Terminal 3 arrivi'],
   t3: ['Terminal 3', [41.7955, 12.2505], 'Terminal 3 arrivi', 'Terminal 3 arrivi'], fs: ['Stazione ferroviaria', [41.7936, 12.2517], 'Terminal 3 arrivi', 'Terminal 3 arrivi'],
   nas: ['Via Alberto Nassetti', [41.7894, 12.2594], UD, 'Via Santoro', 'Via Remotti'], schio: ['Piazza Almerico da Schio', [41.7911, 12.2594], UD, 'Via Santoro'], rac: ['Via Pier Paolo Racchetti', [41.7884, 12.2582], UD, 'Via Santoro', 'Via Remotti'], seg: ['Via Carlo Seganti', [41.7897, 12.2586], UD, 'Via Santoro', 'Via Remotti'],
-  pin: ['Via Francesco De Pinedo', [41.7894, 12.2489], '', 'Linate → Hilton'], sto: ['Via Mario Stoppani', [41.7896, 12.2491], '', 'Linate → Hilton'], lin: ['Largo Linate', [41.7905, 12.2495], '', 'Linate → Hilton'],
+  pin: ['Via Francesco De Pinedo', [41.7894, 12.2489], '', 'Linate'], sto: ['Via Mario Stoppani', [41.7896, 12.2491], '', 'Linate'], lin: ['Largo Linate', [41.7905, 12.2495], '', 'Linate'],
   pos: ['Centro Poste Italiane', [41.7879, 12.263], 'PR19, Poste Italiane', 'PR17 e PR18'], hil: ['Via Arturo Ferrarin', [41.7914, 12.2555], 'Parcheggio Terminal Scoperto, PR10', 'Parcheggio Terminal Scoperto, PR8'], mus: ['Via Alessandro Guidoni', [41.7871, 12.2542], '', 'Museo delle Navi'],
   car: ['Cargo City, piazzale Caduti Italiani in Bosnia', [41.8014, 12.2723], '', 'Cargo City'], spe: ['Cargo City, Edificio Spedizionieri, via Mario Castoldi', [41.7997, 12.2718], '', 'Cargo City'], ser: ['Cargo City, Edificio Servizi Comuni, via Mario Castoldi', [41.8015, 12.2726], '', 'Cargo City'], zar: ['Via Antonio Zara', [41.7969, 12.2751], '', 'Via Zara'], hgi: ['Via Vittorio Bragadin', [41.8001, 12.2733], '', 'Hilton Garden Inn'],
   arti: ['Viale delle Arti 123, Fiumicino', null], port: ['Via Portuense 2400, Fiumicino', null],
@@ -513,11 +516,39 @@ const AZIENDE = {
   cia: [['Argos VIP Private Handling', 'gen'], ['Avincis', 'mam'], ['Avis, Budget, Maggiore', 'mam', 'P12'], ['Europcar', 'mam', 'P8'], ['Hertz, Thrifty, Dollar', 'mam', 'P8'], ['Jetex', 'gen'], ['Locauto, Enterprise', 'mam', 'P8'], ['Sixt, Autovia', 'mam', 'P6']]
 };
 const norma = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const TS = 'Parcheggio Terminal Scoperto, PR10', APIEDI = ['tu1', 'tu2', 't3', 'fs', 'gen'];
+// da dove si parte: T terminal, P parcheggio Lunga Sosta, H Hilton e Cargo City. Restituisce le navette da prendere, in ordine
+function consiglia(da, z) {
+  const [, , a, b, h] = ZONA[z];
+  if (z === 'mam') return [['Navetta Ciampino', 'Parcheggio ' + a]]; if (z === 'gen' || (da === 'T' && APIEDI.includes(z))) return [];
+  if (da === 'H') return [['Airport Line', h || b]];
+  if (a) return [['Linea Parking', a]];
+  return da === 'T' ? [['Airport Line', b]] : [['Linea Parking', ['pin', 'sto', 'lin', 'mus'].includes(z) ? 'Terminal 3 arrivi' : TS], ['Airport Line', b]];
+}
+// metri a piedi dalla fermata all'azienda, misurati allo stesso modo
+const METRI = { nas: ['Via Santoro', 70], schio: ['Via Santoro', 220], rac: ['Via Santoro', 230], seg: ['Via Santoro', 290], pin: ['Linate', 280], sto: ['Linate', 220], lin: ['Linate', 150], pos: ['PR17 e PR18', 290], car: ['Cargo City', 260], spe: ['Cargo City', 320], ser: ['Cargo City', 170], zar: ['Via Zara', 340], tu1: ['Terminal 3 arrivi', 260], tu2: ['Terminal 3 arrivi', 300], fs: ['Terminal 3 arrivi', 260] };
+const passoNav = ([n, x], verbo = 'Scendi a', z = '') => `<span class="t" translate="no" style="--ente:${COL[n]}">${n}</span> ${L(verbo)} <strong translate="no">${x}</strong>${METRI[z]?.[0] === x ? `, ${L('a piedi')} <b dir="ltr">${lunga(METRI[z][1])}</b>` : ''}`;
+const passiNav = (l, z) => l.length > 1 ? `<ol class="az-p">${l.map((x, i) => `<li>${passoNav(x, 'Scendi a', i === l.length - 1 ? z : '')}</li>`).join('')}</ol>` : `<p>${passoNav(l[0], 'Scendi a', z)}</p>`;
+const fermaAz = (l, arrivo) => l[6] || (l[4] === 'Linea Parking' ? ZONA[l[5]][2] : l[4] === 'Airport Line' ? (arrivo ? ZONA[l[5]][3] : ZONA[l[5]][4] || ZONA[l[5]][3]) : 'Parcheggio ' + ZONA[l[5]][2]);
+const aPiediDa = (s, z) => `<p>${L('a piedi')}, ${daUscita(s, ZONA[z][1])}</p>`;
+let azDa = 'T';
+// le aziende dentro gli aeroporti diventano mete della ricerca principale
+const luoghiAziende = () => Object.entries(AZIENDE).flatMap(([k, l]) => { const q = luoghi.find(x => x[0] === SCALI[k].da); return l.filter(([n, z]) => ZONA[z][1] && !['hgi', 'mus', 'zar', 'pos'].includes(z)).map(([n, z, d]) => { const x = [`${n} (${L(SCALI[k].t)})`, 'Azienda', q[2], q[3], consiglia('T', z)[0]?.[0], z, /P8|P12/.test(d) ? 'Parcheggio P8' : '']; x.n = norm(n); return x; }); });
+// stessa zona dell'aeroporto: come spostarsi con le navette da un luogo a un'azienda, o viceversa
+function traNavette(da, a) {
+  const k = !da[5] && da[4] === 'Linea Parking' ? 'P' : da[4] === 'Airport Line' ? 'H' : 'T', s = da[2] > 41.796 ? SCALI.cia : SCALI.fco, p = [];
+  if (da[5] && a[5] && da[4] && da[4] !== 'Navetta Ciampino') return `<article class="p"><h3>${L('Consigliata')}</h3><p>${passoNav(['Airport Line', ZONA[da[5]][3]], 'Sali a')}</p><p>${passoNav(['Airport Line', ZONA[a[5]][3]], 'Scendi a', a[5])}</p><p class="va">${L('Fermata consigliata in base alla posizione: verifica prima di partire.')}</p></article>`;
+  if (da[5] && da[4]) p.push(`<p>${passoNav([da[4], da[6] || (da[4] === 'Linea Parking' ? ZONA[da[5]][2] : da[4] === 'Airport Line' ? ZONA[da[5]][4] || ZONA[da[5]][3] : 'Parcheggio ' + ZONA[da[5]][2])], 'Sali a')}</p>`);
+  if (a[5]) { const c = consiglia(k, a[5]).map(x => a[6] ? [x[0], a[6]] : x); p.push(c.length ? passiNav(c, a[5]) : aPiediDa(s, a[5])); } else if (a[4] && a[4] !== da[4]) p.push(avviso(L('Cambia navetta al Parcheggio Terminal Scoperto.')));
+  return `<article class="p"><h3>${L('Consigliata')}</h3>${p.join('')}<p class="va">${L('Fermata consigliata in base alla posizione: verifica prima di partire.')}</p></article>`;
+}
 function elencoAziende() {
-  const q = norma($('az-q')?.value.trim() || ''), l = AZIENDE[scalo].filter(a => norma([a[0], a[2] || '', ZONA[a[1]][0]].join(' ')).includes(q)).sort((x, y) => x[0].localeCompare(y[0]));
-  const f = (n, x, c, t) => x ? `<p><span class="t" translate="no" style="--ente:${c}${t ? ';--testo:#24121a' : ''}">${n}</span> ${L('Scendi a')} <strong translate="no">${x}</strong></p>` : '';
-  $('az-l').innerHTML = l.map(([n, z, d, y]) => { const [w, p, a, b, h] = ZONA[z]; if (scalo === 'cia') return `<li><strong translate="no">${n}</strong><p translate="no">${w}${d ? ', ' + d : ''}</p>${a ? f(L('Navetta gratuita'), 'Parcheggio ' + (/P8|P12/.test(d) ? 'P8' : a), '#eca91c', 1) : ''}<div class="ar-l">${luogoG(p)}</div></li>`;
-    return `<li><strong translate="no">${n}</strong><p translate="no">${w}${d ? ', ' + d : ''}</p>${y ? `<p class="va">${L('indirizzo del {a}, da verificare', { a: y })}</p>` : ''}${p ? f('Linea Parking', a, '#ffd000', 1) + (h ? `<p><span class="t" translate="no" style="--ente:#0033a1">Airport Line</span> ${L('Scendi a')}:<br>${L('Dal Terminal')}: <strong translate="no">${b}</strong><br>${L('Dall’Hilton e da Cargo City')}: <strong translate="no">${h}</strong></p>` : f('Airport Line', b, '#0033a1')) + `<div class="ar-l">${luogoG(p)}</div>` : `<p>${L('Fuori dall’aeroporto: le navette non ci arrivano.')}</p>`}</li>`; }).join('') || `<li>${L('Nessun risultato')}</li>`;
+  const s = SCALI[scalo], q = norma($('az-q')?.value.trim() || ''), l = AZIENDE[scalo].filter(a => norma([a[0], a[2] || '', ZONA[a[1]][0]].join(' ')).includes(q)).sort((x, y) => x[0].localeCompare(y[0]));
+  $('az-l').innerHTML = l.map(([n, z, d, y]) => {
+    const [w, p, , b] = ZONA[z], c = p ? consiglia(azDa, z).map(x => /P8|P12/.test(d) && scalo === 'cia' ? [x[0], 'Parcheggio P8'] : x) : [], alt = azDa === 'T' && c[0]?.[0] === 'Linea Parking' && b;
+    return `<li><strong translate="no">${n}</strong><p translate="no">${w}${d ? ', ' + d : ''}</p>${y ? `<p class="va">${L('indirizzo del {a}, da verificare', { a: y })}</p>` : ''}${!p ? `<p>${L('Fuori dall’aeroporto: le navette non ci arrivano.')}</p>` : `<p class="az-c">${L('Consigliata')}</p>${c.length ? passiNav(c, z) : aPiediDa(s, z)}${alt ? `<p class="az-c">${L('In alternativa')}</p><p>${passoNav(['Airport Line', b], 'Scendi a', z)}</p>` : ''}<div class="ar-l">${luogoG(p)}${luoghi.some(x => x[1] === 'Azienda' && x[0].startsWith(n + ' (')) ? `<button type="button" class="ar-t" data-fino="${esc(n)}">${L('Cerca un percorso fino a qui')}</button>` : ''}</div>`}</li>`;
+  }).join('') || `<li>${L('Nessun risultato')}</li>`;
+  const D = $('az-da'); if (D) D.innerHTML = scalo === 'cia' ? '' : [['T', 'Dal Terminal'], ['P', 'Dal parcheggio Lunga Sosta'], ['H', 'Dall’Hilton e da Cargo City']].map(([k, t]) => `<button type="button" data-azda="${k}" aria-pressed="${k === azDa}">${L(t)}</button>`).join('');
 }
 document.addEventListener('input', e => { if (e.target.id === 'az-q') elencoAziende(); });
 function disegnaScalo() {
@@ -525,7 +556,7 @@ function disegnaScalo() {
   $('scali').innerHTML = Object.entries(SCALI).map(([k, x]) => `<button type="button" data-scalo="${k}" aria-pressed="${k === scalo}">${L(x.t)}</button>`).join('');
   $('nav-fco').hidden = scalo !== 'fco';
   $('aer').innerHTML = `<button type="button" class="ar-t" data-cerca="${s.da}">${L('Cerca un percorso da qui')}</button> <button type="button" class="ar-t" data-nav="1">${L('Navette')}</button>
-<details class="fo" id="aziende"><summary>${L('Aziende e uffici')}</summary><label for="az-q">${L('Cerca un’azienda o un ufficio')}</label><input id="az-q" type="search" autocomplete="off" placeholder="Swissport, ENAC, Cargo…"><p class="va">${L('Fermata consigliata in base alla posizione: verifica prima di partire.')}</p><ul class="ar" id="az-l"></ul></details>
+<details class="fo" id="aziende"><summary>${L('Aziende e uffici')}</summary><label for="az-q">${L('Cerca un’azienda o un ufficio')}</label><input id="az-q" type="search" autocomplete="off" placeholder="Swissport, ENAC, Cargo…"><p class="va">${L('Fermata consigliata in base alla posizione: verifica prima di partire.')}</p>${scalo === 'fco' ? `<p><strong>${L('Da dove parti?')}</strong></p>` : ''}<div id="az-da"></div><ul class="ar" id="az-l"></ul></details>
 ${h(L('Bus diretti per Roma'))}<p>${L(s.stalli)} ${luogoG(s.mappa)}</p>${pullman(s)}
 ${h(L('Tutti gli stalli'))}<ul class="ar pz-s">${PIAZZALE[scalo].map(([n, ...z]) => `<li><span class="ar-s">${L('Stallo {n}', { n })}</span>${z.map(([c, d]) => { const u = [...s.altre.map(x => [x[0], x[3]]), ...s.bus.map(x => [x[0], x[8]]), ...s.locali.map(x => [x[0], x[4]])].find(x => x[0] === c)?.[1]; return `<p translate="no"><strong>${u ? `<a target="_blank" rel="noopener" href="${u}">${c} ↗</a>` : c}</strong> → ${d}</p>`; }).join('')}</li>`).join('')}</ul>
 ${h('Cotral, ' + L('Altri bus'))}<ul class="ar">${s.locali.map(loc).join('')}</ul>
@@ -544,7 +575,9 @@ function mezziScalo() {
   mezzi([['treno', '', 'Trenitalia'], ...(scalo === 'fco' ? [['leonardo', '', 'Leonardo Express']] : []), ['pullman', '', 'Pullman'], ['cotral', '', 'Cotral'], ...(scalo === 'cia' ? [['atac', '', 'ATAC'], ['astral', '', 'Astral']] : []), ['navetta', '', 'ADR'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['sharing', '', 'Car sharing'], ...(scalo === 'fco' ? [['bici', '', L('Bicicletta')]] : [])]); scenari([SCALI[scalo].scena]);
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-scalo],[data-cerca],[data-nav]'); if (!b) return;
+  const b = e.target.closest('[data-scalo],[data-cerca],[data-nav],[data-azda],[data-fino]'); if (!b) return;
+  if (b.dataset.azda) { azDa = b.dataset.azda; return elencoAziende(); }
+  if (b.dataset.fino) { const l = luoghi.find(x => x[1] === 'Azienda' && x[0].startsWith(b.dataset.fino + ' (')); document.querySelector('nav [data-v=percorso]').click(); scegli('a', l); if (scelta.da) cerca(); else { $('ris').innerHTML = ''; trovati = []; $('da').focus(); } return; }
   if (b.dataset.nav) return (scalo === 'fco' ? $('nav-fco') : $('aer').querySelector('.nav')).scrollIntoView();
   if (b.dataset.cerca) { const l = luoghi.find(x => x[0] === b.dataset.cerca); document.querySelector('nav [data-v=percorso]').click(); if (l) scegli('da', l); scelta.a = null; $('a').value = ''; $('ris').innerHTML = ''; trovati = []; return; }
   scalo = b.dataset.scalo; volo = [scalo, volo[1]]; $('voli').innerHTML = voli(); disegnaScalo(); if (b.classList.contains('ar-t')) document.querySelector('nav [data-v=navette]').click(); else mezziScalo();
@@ -576,7 +609,7 @@ leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 9e5);
   try {
     const B = await scegliBase(), leggi = async f => { const n = B + f; let c = null; try { c = B && await caches.open('orari'); } catch {} try { const r = await fetch(n, { cache: 'no-cache' }); if (!r.ok) throw 0; if (c) await c.put(n, r.clone()); return r.json(); } catch (e) { const v = c && await c.match(n); if (v) return v.json(); throw e; } };
     const [l, g] = await Promise.all([leggi('luoghi.json'), leggi('dati/giorni.json')]);
-    scioperi = await leggi('scioperi.json').catch(() => null); luoghi = l; luoghi.forEach(x => { x.n = norm(x[0]); }); giorni = g;
+    scioperi = await leggi('scioperi.json').catch(() => null); luoghi = l; luoghi.forEach(x => { x.n = norm(x[0]); }); luoghi.push(...luoghiAziende()); giorni = g;
     const d = new Date(), oggi = iso(d); $('g').min = giorni[0]; $('g').max = giorni.at(-1);
     $('g').value = giorni.includes(oggi) ? oggi : giorni[0]; $('o').value = hm(d.getHours() * 60 + d.getMinutes());
     lingua();
