@@ -22,7 +22,7 @@ const DIS = {
   astral: BUS('#1a6bd6', '#1a6bd6', '<path d="M0 0h13v12H0zM52 0h22v12H52zM0 29h92v29H0z" fill="#32cf3a"/><path d="M22 58L62 29h17v4L48 58z" fill="#1a6bd6"/><path d="M88 0v58M7 31v24M17 31v24" stroke="#1a6bd6" stroke-width="2.400" stroke-dasharray="5 4" fill="none"/><path d="M28 47L52 30M60 57L82 40" stroke="#1257b4" stroke-width="2.200" stroke-dasharray="5 4" fill="none"/>'),
   cotral: BUS('#003c71', '#002f5a', '<path d="M0 33.500h150v2H0z" fill="#4d8fc4"/>'),
   atac: BUS('#9b2335', '#822433', '<path d="M0 33.500h150v1.800H0z" fill="#f2b632"/>'),
-  navetta: BUS('#ffffff', '#ffffff', '<path d="M0 41c34 0 44-9 74-9s44 8 76 4v22H0z" fill="#2f9e4f"/><path d="M0 38c34 0 44-9 74-9s44 8 76 4v2.500c-32 4-46-4-76-4s-40 9-74 9z" fill="#8fd19e"/>'),
+  navetta: BUS('#4dbb2e', '#4dbb2e', '<path d="M0 10h126v21H0z" fill="#14181a"/><path d="M36 34h56v13H36z" fill="#ee7a3f"/><path d="M36 34h56v1.200H36z" fill="#f6a06f"/><path d="M8 38c2-4 6-5 9-4-1 4-5 6-9 4zM10 45c3-3 7-3 9-1-2 3-6 4-9 1zM112 41c2-4 6-5 9-4-1 4-5 6-9 4zM128 37c2-3 5-4 8-3-1 3-4 5-8 3z" fill="#9bdc5a"/>'),
   metro: METRO, tram: TRAM,
   treno: TRENO('#1757a6', '#0f3f80', '#008c45', '#0f3f80'),
   leonardo: TRENO('#ffffff', '#c8202f', '#0b5a45', '#0b5a45'),
