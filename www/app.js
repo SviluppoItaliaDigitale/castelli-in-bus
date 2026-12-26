@@ -54,11 +54,18 @@ function scenari(l) {
 const scenePercorso = t => scenari([luogoScena(scelta.da[2], scelta.da[3]), ...t.filter(x => x.bus).flatMap(x => [luogoScena(...x.fa), luogoScena(...x.fb)]), luogoScena(scelta.a[2], scelta.a[3])]);
 const SCENE = { Tutte: ['castelli', 'roma', 'fiumicino', 'gandolfo', 'viterbo', 'frascati', 'altolazio', 'mare', 'aniene', 'monti', 'ciampino'], Astral: ['castelli', 'genzano', 'albano', 'gandolfo', 'nemi', 'marino', 'velletri', 'altolazio', 'aniene', 'mare', 'monti'], Cotral: ['castelli', 'mare', 'altolazio', 'aniene', 'monti'], ATAC: ['roma'], Metro: ['roma'], Tram: ['roma'], Treni: ['roma', 'fiumicino', 'castelli', 'mare', 'altolazio'], 'Altri bus di Roma': ['roma'] };
 function testata(tratti) {
-  const b = tratti.filter(t => t.bus || t.nav || t.taxi), k = [...new Map((b.length ? b.map(t => [quale(t), t.taxi ? '' : colore(t)]) : [['piedi', '']]).map(x => [x[0] + (x[0] === 'metro' ? x[1] : ''), x])).values()].slice(0, 6), firma = k.join(); if (firma === ultima) return; ultima = firma;
-  // treni, metro e tram passano sul viadotto; autobus e navette sulla strada
-  const riga = (r, su) => { $('mezzi').querySelector(r).innerHTML = k.filter(x => SU_ROTAIA.includes(x[0]) === su).slice(0, su ? 3 : 4).map(([q, c], i) => `<svg style="--i:${i}" viewBox="${su ? '0 0 196 44' : '0 0 150 58'}">${q === 'metro' ? METRO(c.split(';')[0]) : DIS[q]}</svg>`).join(''); };
-  riga('.bin', true); riga('.str', false);
-  $('mezzi').setAttribute('aria-label', [...new Set(b.map(t => t.taxi ? 'Taxi' : t.nav ? linea(t) : gestore(t)))].join(', ') || L('a piedi'));
+  // con un percorso si vedono solo i mezzi usati, compresi taxi, Uber e i tratti a piedi
+  const b = tratti.flatMap(t => t.taxi ? [['taxi', '', 'Taxi'], ['uber', '', 'Uber']] : t.bus || t.nav ? [[quale(t), quale(t) === 'metro' ? colore(t) : '', t.nav ? linea(t) : gestore(t)]] : t.min > 1 ? [['piedi', '', L('a piedi')]] : []);
+  mezzi(b.length ? b : [['piedi', '', L('a piedi')]]);
+}
+// ogni mezzo in proporzione: riquadro [inizio, larghezza]; treni, metro e tram sul viadotto, gli altri sulla strada, in due file se sono tanti
+const VISTA = { taxi: [24, 104], uber: [24, 104], piedi: [55, 40] };
+function mezzi(l) {
+  const k = [...new Map(l.map(x => [x[0] + x[1], x])).values()], firma = k.join(); if (firma === ultima) return; ultima = firma;
+  const su = k.filter(x => SU_ROTAIA.includes(x[0])).slice(0, 4), giu = k.filter(x => !SU_ROTAIA.includes(x[0])), largo = x => VISTA[x[0]]?.[1] || 150, due = giu.filter(x => !VISTA[x[0]]).length && giu.reduce((n, x) => n + largo(x), 0) > 420;
+  const riga = (r, z, rot) => { $('mezzi').querySelector(r).innerHTML = z.map((x, i) => { const [a, w] = rot ? [0, 196] : VISTA[x[0]] || [0, 150]; return `<svg style="--i:${i};flex-basis:${w}px" viewBox="${a} 0 ${w} ${rot ? 44 : 58}">${x[0] === 'metro' ? METRO(x[1].split(';')[0]) : DIS[x[0]]}</svg>`; }).join(''); };
+  $('mezzi').classList.toggle('due', !!due); riga('.bin', su, true); riga('.str', due ? giu.filter(x => !VISTA[x[0]]) : giu); riga('.pic', due ? giu.filter(x => VISTA[x[0]]) : []);
+  $('mezzi').setAttribute('aria-label', [...new Set(k.map(x => x[2]))].join(', '));
 }
 
 const testo = s => { s = s.replace(/P\.ZA /g, 'PIAZZA ').replace(/L\.GO /g, 'LARGO ').replace(/STAZ\.NE /g, 'STAZIONE ').replace(/ \(H\)$/, ''); const x = s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s'./(-])([a-zà-ù])/g, (m, a, b) => a + b.toUpperCase()).replace(/\s*\((M[a-c][^)]*)\)/i, ' (metro)').replace(/\//g, ', ') : s; return x; }, nome = s => esc(testo(s));
@@ -128,7 +135,7 @@ const dentroVoli = () => { const b = (v, i, t) => `<button type="button" data-vo
 const voli = (...l) => { const a = AEREI.filter(x => !l.length || l.some(p => dist(p[2], p[3], x[2], x[3]) < x[4])); if (!a.length) return ''; if (l.length) volo = [a[0][1], dist(l[0][2], l[0][3], a[0][2], a[0][3]) < a[0][4] ? 'arrival' : 'departure']; return `<div class="tx vo">${dentroVoli()}</div>`; };
 document.addEventListener('click', e => { const b = e.target.closest('[data-volo],[data-ter]'); if (!b) return; if (b.dataset.ter) ter = +b.dataset.ter; else volo[b.dataset.i] = b.dataset.volo; document.querySelectorAll('.vo').forEach(x => { x.innerHTML = dentroVoli(); }); });
 // filtri: mezzi da usare e ordine dei risultati, ricordati sul telefono
-let modi = mem.get('modi') || [0, 1, 2, 3], ordina = mem.get('ordina') || 'Consigliato';
+let modi = [0, 1, 2, 3], ordina = 'Consigliato';
 const maiu = t => t[0].toUpperCase() + t.slice(1);
 function filtri() {
   const b = (d, on, t) => `<button type="button" ${d} aria-pressed="${on}">${esc(maiu(t))}</button>`;
@@ -137,13 +144,15 @@ function filtri() {
 $('filtri').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.o) ordina = b.dataset.o; else { const m = +b.dataset.m, n = modi.includes(m) ? modi.filter(x => x !== m) : [...modi, m]; if (!n.length) return; modi = n; }
-  mem.set('modi', modi); mem.set('ordina', ordina); filtri(); if (scelta.da && scelta.a) cerca();
+  filtri(); if (scelta.da && scelta.a) cerca();
 });
+// senza una ricerca il disegno mostra tutti i mezzi
+const riposo = () => { mezzi([['metro', colore({ bus: 1, ente: 'Atac', tipo: 1, n: 'MEA' }), 'Metro'], ['tram', '', 'Tram'], ['treno', '', 'Trenitalia'], ['leonardo', '', 'Leonardo Express'], ['cotral', '', 'Cotral'], ['atac', '', 'ATAC'], ['astral', '', 'Astral'], ['navetta', '', 'Fiumicino'], ['taxi', '', 'Taxi'], ['uber', '', 'Uber'], ['piedi', '', L('a piedi')]]); scenari(SCENE.Tutte); };
 // azzera: svuota partenza, destinazione, filtri e risultati e rimette giorno e ora di adesso
 $('azzera').addEventListener('click', () => {
   id++; scelta = { da: null, a: null }; trovati = []; $('da').value = $('a').value = ''; $('ris').innerHTML = '';
-  modi = [0, 1, 2, 3]; ordina = 'Consigliato'; mem.set('modi', modi); mem.set('ordina', ordina); filtri(); $('m-p').click();
-  $('g').value = oggiG(); $('o').value = hm(adesso()); testata([]); scenari(SCENE.Tutte); scrollTo(0, 0);
+  modi = [0, 1, 2, 3]; ordina = 'Consigliato'; filtri(); $('m-p').click();
+  $('g').value = oggiG(); $('o').value = hm(adesso()); riposo(); scrollTo(0, 0);
 });
 let scioperi = null;
 const data = g => { const [y, m, d] = g.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'long' }); };
@@ -166,7 +175,7 @@ const avviso = t => `<p class="avv">${t}</p>`;
 
 async function cerca(ev) {
   ev?.preventDefault(); const R = $('ris');
-  for (const k of ['da', 'a']) if (!scelta[k] || $(k).value !== scelta[k][0]) scelta[k] = trova($(k).value)[0] || null;
+  for (const k of ['da', 'a']) if (!scelta[k] || $(k).value !== scelta[k][0]) scelta[k] = $(k).value.trim() ? trova($(k).value)[0] || null : null;
   if (!scelta.da || !scelta.a) { R.innerHTML = avviso(L('Scegli un luogo dall’elenco che appare mentre scrivi.')); return; }
   $('da').value = scelta.da[0]; $('a').value = scelta.a[0];
   if (scelta.da[0] === scelta.a[0]) { R.innerHTML = avviso(L('Partenza e destinazione coincidono.')); return; }
@@ -230,7 +239,7 @@ $('canc').addEventListener('click', e => { mem.set('recenti', []); e.target.text
 function apri(x) {
   for (const v of ['percorso', 'vicino', 'linee', 'navette', 'info']) $('v-' + v).hidden = v !== x;
   scrollTo(0, 0);
-  if (x === 'navette') testata([{ nav: 'Linea Parking' }]), scenari(['fiumicino']); else if (x === 'percorso' && scelta.da && scelta.a) testata(trovati[0]?.tratti || []), scenePercorso(trovati[0]?.tratti || []);
+  if (x === 'navette') testata([{ nav: 'Linea Parking' }]), scenari(['fiumicino']); else if (x === 'percorso' && scelta.da && scelta.a) testata(trovati[0]?.tratti || []), scenePercorso(trovati[0]?.tratti || []); else if (x === 'percorso') riposo();
   if (x === 'vicino') vicini(); if (x === 'linee') caricaLinee();
 }
 const oggiG = () => { const o = iso(new Date()); return giorni.includes(o) ? o : giorni[0]; }, adesso = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -376,8 +385,7 @@ async function scegliBase() {
     const d = new Date(), oggi = iso(d); $('g').min = giorni[0]; $('g').max = giorni.at(-1);
     $('g').value = giorni.includes(oggi) ? oggi : giorni[0]; $('o').value = hm(d.getHours() * 60 + d.getMinutes());
     lingua();
-    const u = mem.get('recenti')?.[0]; scelta = u ? { da: u[0], a: u[1] } : { da: luoghi[0], a: luoghi[1] };
-    $('da').value = scelta.da[0]; $('a').value = scelta.a[0]; cerca();
+    $('da').value = $('a').value = $('ris').innerHTML = ''; riposo(); // si apre sempre vuota: le ricerche fatte restano solo nei suggerimenti
   } catch { $('ris').innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); }
 })();
 }

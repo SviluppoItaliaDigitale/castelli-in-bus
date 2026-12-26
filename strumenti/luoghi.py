@@ -11,6 +11,11 @@ def bello(n):
     return ', '.join(re.sub(r"(^|[\s'./-])([a-zà-ù])", lambda k: k[1] + k[2].upper(), p.strip()) for p in n.split('/')) + coda
 out = [[n, 'Centri', float(r[i][2]), float(r[i][3])] for n, i in C]; g = {}
 out += [['Roma, Colosseo', 'Centri', 41.8902, 12.4922], ['Roma, San Pietro e Vaticano', 'Centri', 41.9022, 12.4577], ['Roma, piazza Venezia', 'Centri', 41.8959, 12.4826], ['Roma, piazza di Spagna', 'Centri', 41.9057, 12.4823]]
+# aeroporto di Fiumicino: per le fermate delle navette il viaggio si calcola fino ai terminal, poi l'app aggiunge la navetta indicata in fondo
+FCO = [41.794, 12.251]
+out += [['Fiumicino aeroporto, terminal', 'Centri', *FCO]]
+out += [['Fiumicino, ' + n, 'Centri', *FCO, 'Linea Parking'] for n in ['parcheggio Lunga Sosta', 'Parcheggio viola', 'Parcheggio arancione', 'Parcheggio blu', 'Parcheggio grigio', 'Parcheggio verde', 'PR19, Poste Italiane', 'uffici direzionali ADR e ITA Airways']]
+out += [['Fiumicino, ' + n, 'Centri', *FCO, 'Airport Line'] for n in ['Cargo City', 'Hilton Garden Inn', 'Via Zara, Guardia di Finanza', 'PR17 e PR18, varco 5', 'Via Santoro, NPU', 'Museo delle Navi']]
 # stazioni e capolinea principali del resto del Lazio
 S = {x[1]: x for x in r.values() if x[0][:2] == 'T:'}
 for n in ['Viterbo Porta Romana', 'Civitavecchia', 'Ladispoli-Cerveteri', 'Bracciano', 'Orte', 'Fara Sabina', 'Rieti', 'Monterotondo', 'Tivoli', 'Zagarolo', 'Colleferro-Segni-Paliano', 'Anagni-Fiuggi', 'Frosinone', 'Cassino', 'Pomezia-S.Palomba', 'Aprilia', 'Anzio', 'Nettuno', 'Latina', 'Terracina', 'Formia']:
