@@ -425,13 +425,13 @@ function trova(q) {
       // Un paese trovato solo per la provincia («Montefortino (Fermo)» cercando Fermo) vale come una fermata qualsiasi. Uno trovato solo per la via
       // della sua fermata centrale («Labico, ... Via Lago di Como» cercando Como) vale come un luogo pubblico, a meno che non si cerchi proprio una via.
       // Una frazione del Lazio viene prima solo se il suo nome comincia con la parola cercata («Capri» prima di «Piccola Capri, Ardea»).
-      const paese = l[1] === 'Centri' || l[1] === 'Paese'; let peso = PESO[l[1]] || 0, lazio = l.h || 0, capo = l.n.startsWith(w0) || l.n.startsWith('l ' + w0), preciso = 0;
+      const paese = l[1] === 'Centri' || l[1] === 'Paese'; let peso = PESO[l[1]] || (l.f ? PESO.Treno : 0), lazio = l.h || 0, capo = l.n.startsWith(w0) || l.n.startsWith('l ' + w0), preciso = 0;   // le stazioni delle altre regioni («Como Lago», «Sorrento») pesano come le stazioni
       if (paese) {
         nomeVero(l); const nelNome = g.some(w => w.some(x => l.p.includes(' ' + x))), perVia = !nelNome && !l.pr && l.s >= 0 && !conVia && g[0].some(x => l.t.indexOf(' ' + x) > l.s);
         if (!nelNome && l.pr) peso = -20, lazio = 0; else if (perVia) peso = PESO.Luogo; else if (l[1] === 'Paese' && !g[0].some(x => l.p.startsWith(' ' + x))) lazio = 0;
         if (l[1] === 'Centri' && !perVia) { capo ||= g[0].some(x => l.t.startsWith(' ' + x)); if (l.n === tutta || l.t.trim() === tutta) preciso = -12; }   // «Roma, Colosseo» cercando Colosseo; il nome esatto di una città
       }
-      v.push([(l[1] === 'Azienda' ? (w0.length > 2 && k.includes(' ' + w0) ? -90 : 0) : peso) - (si - g.length) * -300 + (capo ? -20 : 0) + preciso + (/^(fiumicino|ciampino) aeroporto( terminal)?$/.test(l.n) ? -45 : /^\w+ aeroporto terminal/.test(l.n) ? -30 : 0) + (inizio === g.length ? -40 : 0) + (l[1] === 'Treno' && l.n.startsWith('stazione ' + w0) ? /centrale|termini|novella|porta nuova|principe|s lucia|garibaldi$/.test(l.n.slice(9 + w0.length)) ? -75 : -45 : 0) + lazio + (g.every(w => w.some(x => k.includes(' ' + x + ' '))) ? -35 : 0) + l.n.length / 10, l]);
+      v.push([(l[1] === 'Azienda' ? (w0.length > 2 && k.includes(' ' + w0) ? -90 : 0) : peso) - (si - g.length) * -300 + (capo ? -20 : 0) + preciso + (/^(fiumicino|ciampino) aeroporto( terminal)?$/.test(l.n) ? -45 : /^\w+ aeroporto terminal/.test(l.n) ? -30 : 0) + (inizio === g.length ? -40 : 0) + (l[1] === 'Treno' && l.n.startsWith('stazione ' + w0) ? /centrale|termini|novella|porta nuova|principe|s lucia|garibaldi$/.test(l.n.slice(9 + w0.length)) ? -75 : -45 : l.f && capo ? -25 : 0) + lazio + (g.every(w => w.some(x => k.includes(' ' + x + ' '))) ? -35 : 0) + l.n.length / 10, l]);
     }
     return v.sort((a, b) => a[0] - b[0]).slice(0, 8).map(x => x[1]);
   };
