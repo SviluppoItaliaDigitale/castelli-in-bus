@@ -66,3 +66,11 @@ Sono installati solo nel progetto, con la versione esatta, senza aggiornamento a
 | Punto di accesso nazionale, `www.cciss.it/nap` | Orari NeTEx di Regioni e aziende (elenco in `fonti.json`, voce `nap`) | un file al secondo; dopo quattro errori di fila restano le copie tenute; il catalogo si legge una volta per notte (tre richieste) |
 | `aircampania.it/linee-e-orari` | Quadri orari PDF di AIR Campania, per correggere il calendario | la pagina una volta per notte; i PDF una volta sola, uno al secondo |
 
+## Attività programmate
+
+Non stanno in questo repository: sono attività di Claude nell'account di Alessandro. Si fermano dalle impostazioni dell'attività.
+
+| Attività | A cosa serve | Quando | Limiti | Origine |
+|---|---|---|---|---|
+| «Italia mobilità: controllo settimanale del lavoro notturno» | Legge com'è andato il lavoro notturno nella settimana (notti riuscite e fallite, `dati/stato.json`), sistema ciò che si rompe negli script di `strumenti/` e scrive una riga nel registro del progetto | Ogni lunedì alle 9:37, ora italiana | Non cambia l'app (`www/`), non costruisce file Android, non aggiunge fonti senza licenza aperta scritta; se una correzione non riesce in due tentativi la annulla | Creata il 27/12/2026 con il sì di Alessandro |
+

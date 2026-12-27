@@ -58,6 +58,8 @@ L'app deve restare utile senza che nessuno la segua ogni giorno. Per questo il l
 
 `strumenti/stato.py` riassume tutto in `www/dati/stato.json` e nella pagina del lavoro su GitHub (Actions, «Aggiorna orari», riepilogo): orari finiti e tenuti online, fonti rimaste con la copia di prima, fonti nuove aggiunte o da valutare, novità trovate.
 
+Una volta alla settimana, il lunedì mattina, un'attività programmata di Claude legge questo riepilogo e sistema ciò che si è rotto negli script (per esempio quando un'azienda cambia indirizzo o formato dei suoi dati). Non tocca l'app. È annotata in `.claude/strumenti.md`.
+
 Che cosa non può fare da sola è scritto più sotto, in «Da aggiornare a mano».
 
 ## Ora legale e ora solare
