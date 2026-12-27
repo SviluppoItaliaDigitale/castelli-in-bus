@@ -14,6 +14,7 @@ L'app si apre qui: https://sviluppoitaliadigitale.github.io/castelli-in-bus/
 ## Cosa c'è
 
 - `www/`: l'app (pagina web, usata anche dentro l'app Android)
+- `www/scene.js`: le scene d'Italia del disegno in alto (vedi «Il disegno in alto»)
 - `strumenti/`: scaricano i dati pubblici e li preparano per l'app; `strumenti/fonti.json` è l'elenco delle fonti degli orari locali, zona per zona
 - `android/`: configurazione dell'app Android (Capacitor)
 - `.github/workflows/orari.yml`: ogni notte aggiorna i dati e li mette online
@@ -99,6 +100,16 @@ Molte Regioni e aziende caricano i loro orari sul [Punto di accesso nazionale](h
 `strumenti/tracciati.py` prende i tracciati pubblicati dalle aziende (`shapes.txt` degli orari, pagine Astral), li alleggerisce e li scrive in otto file per zona (`www/dati/tracciati-N.json`, `www/dati/ZONA-tracciati-N.json`). L'app legge solo il file dove sta la linea aperta.
 
 La cartina usa Leaflet e lo sfondo di OpenStreetMap, con l'indirizzo e l'attribuzione chiesti dalle sue regole d'uso: nessuna tessera viene scaricata in anticipo o tenuta da parte. Senza rete si vedono solo la linea e le fermate.
+
+## Il disegno in alto
+
+In cima all'app c'è un disegno che cambia con il luogo: i paesaggi del Lazio (dentro `www/index.html`) e 54 scene del resto d'Italia (`www/scene.js`), dal Cervino ai nuraghi, con i monumenti di città come Milano, Venezia, Firenze, Napoli, Bari, Palermo e Cagliari. Sono disegni originali, fatti apposta per l'app: non sono copie di fotografie o di immagini di altri.
+
+- Con un percorso il disegno mostra i luoghi del viaggio: partenza, cambi, arrivo. Fuori dal Lazio vale la scena del luogo più vicino fra quelli elencati in `www/scene.js`; nel Lazio resta la regola scritta in `www/app.js`.
+- Ad app vuota scorre un giro d'Italia, da nord a sud come un viaggio: si apre su Roma e poi riparte da un punto ogni volta diverso.
+- Nella scheda Linee, scelta una zona, scorrono le scene di quella zona.
+- Di notte le finestre si accendono; pioggia, neve, nebbia e vento seguono il meteo.
+- Le scene d'Italia entrano nella pagina solo quando servono ed escono quando non si vedono più. Dentro ci sono solo forme: niente script, collegamenti o immagini.
 
 ## Binari e ritardi
 

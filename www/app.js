@@ -51,7 +51,10 @@ let ultima = '';
 // scenari: il paesaggio segue i luoghi del viaggio, dalla partenza ai cambi fino all'arrivo
 const dist = (a, b, c, d) => Math.hypot((d - b) * 82.9, (c - a) * 111.2);
 const CITTA = [['castelli', 41.7212, 12.6725, 1.1], ['genzano', 41.7065, 12.691, 1.6], ['albano', 41.7295, 12.659, 1.5], ['gandolfo', 41.7475, 12.6505, 1.5], ['marino', 41.769, 12.66, 1.6], ['grottaferrata', 41.7865, 12.6675, 1.6], ['rocca', 41.762, 12.709, 1.9], ['nemi', 41.72, 12.716, 1.5], ['velletri', 41.688, 12.777, 2.6], ['viterbo', 42.418, 12.106, 6]];
+// le scene d'Italia stanno in scene.js: fuori dal Lazio vince il luogo più vicino del loro elenco, nel Lazio resta la regola di sempre
+const DOVE = typeof SCENE_DOVE === 'undefined' ? [] : SCENE_DOVE, scenaIT = k => typeof SCENE_IT !== 'undefined' && typeof SCENE_IT[k] === 'string', scenaC = k => !!document.getElementById('sc-' + k) || scenaIT(k);
 function luogoScena(la, lo) {
+  { const k = Math.cos(la * Math.PI / 180) * 111.2; let m = '', md = Infinity; for (const x of DOVE) { const d = Math.hypot((lo - x[2]) * k, (la - x[1]) * 111.2); if (d < md) { md = d; m = x[0]; } } if (m && scenaC(m)) return m; }
   if (dist(la, lo, 41.7936, 12.2517) < 5) return 'fiumicino'; if (dist(la, lo, 41.7994, 12.5949) < 1.6) return 'ciampino';
   if (dist(la, lo, 41.893, 12.494) < 12.5) return 'roma'; 
   const c = CITTA.find(x => dist(la, lo, x[1], x[2]) < x[3]); if (c) return c[0]; if (dist(la, lo, 41.81, 12.69) < 4.6) return 'frascati';
@@ -81,7 +84,7 @@ async function leggiMeteo() {
   luce();
 }
 function tempo(vale) {
-  const S = document.querySelector('.scena'), da = scelta.da ? [scelta.da[2], scelta.da[3]] : ZONE[0], vicinoZ = ZONE.some(z => dist(...da, z[0], z[1]) < 45), m = vale && meteo && vicinoZ ? meteo.reduce((a, b) => dist(...da, b.la, b.lo) < dist(...da, a.la, a.lo) ? b : a) : null, B = $('gradi'); B.hidden = !m;
+  const S = document.querySelector('.scena'), da = scelta.da ? [scelta.da[2], scelta.da[3]] : ZONE[0], vicinoZ = ZONE.some(z => dist(...da, z[0], z[1]) < 45), m = vale && meteo?.length && vicinoZ ? meteo.reduce((a, b) => dist(...da, b.la, b.lo) < dist(...da, a.la, a.lo) ? b : a) : null, B = $('gradi'); B.hidden = !m;
   const c = m ? m.c : -1, neve = [71, 73, 75, 77, 85, 86].includes(c), lampi = c >= 95, pioggia = lampi ? 3 : { 51: 1, 53: 1, 55: 1, 56: 1, 57: 1, 61: 1, 63: 2, 65: 3, 66: 1, 67: 3, 80: 1, 81: 2, 82: 3 }[c] || 0, nebbia = c === 45 || c === 48, vento = !!m && (m.v >= 25 || m.r >= 45);
   S.dataset.cielo = !m ? '' : c < 2 ? 'sole' : c === 2 ? 'poche' : lampi || pioggia > 1 ? 'nero' : 'grigio'; S.classList.toggle('neve', neve); S.classList.toggle('nebbia', nebbia); S.style.setProperty('--giro', Math.max(14, 90 - (m?.v || 0) * 1.6) + 's');
   if (m) { const u = (n, k) => Math.round(n).toLocaleString(LOC, { style: 'unit', unit: k }), notte = S.classList.contains('notte'); B.textContent = `${lampi ? '⛈️' : neve ? '🌨️' : pioggia ? '🌧️' : nebbia ? '🌫️' : c === 3 ? '☁️' : notte ? '🌙' : c === 2 ? '⛅' : '☀️'} ${u(m.t, 'celsius')}${vento ? ` 💨 ${u(m.v, 'kilometer-per-hour')}` : ''}`; }
@@ -108,15 +111,23 @@ function anima(pioggia, neve, vento, lampi, forza) {
   const passo = t => { if (!document.hidden && scrollY < 330) disegna(t, Math.min(40, t - prima || 16)); prima = t; fermo = requestAnimationFrame(passo); }; fermo = requestAnimationFrame(passo);
 }
 addEventListener('resize', () => { statoT = ''; if (meteo) luce(); });
-let giro = 0;
+let giro = 0, via = 0;
+// una scena d'Italia entra nel disegno solo quando serve (dopo l'ultima scena, sotto il viadotto) ed esce quando non si vede più: la pagina resta leggera
+function metti(k) {
+  if (document.getElementById('sc-' + k) || !scenaIT(k)) return;
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'sc'); g.id = 'sc-' + k; g.dataset.d = '1'; g.innerHTML = SCENE_IT[k];
+  [...document.querySelectorAll('.sc')].at(-1).after(g); g.getBoundingClientRect();
+}
 function scenari(l) {
-  clearInterval(giro); l = l.filter((x, i) => x && x !== l[i - 1]); if (!l.length) l = ['castelli'];
-  const mostra = k => { luci(k); document.querySelectorAll('.sc').forEach(e => e.classList.toggle('on', e.id === 'sc-' + k)); }; let i = 0; luce();
+  clearInterval(giro); l = l.filter(x => x && scenaC(x)).filter((x, i, a) => x !== a[i - 1]); if (!l.length) l = ['castelli'];
+  const mostra = k => { metti(k); luci(k); document.querySelectorAll('.sc').forEach(e => e.classList.toggle('on', e.id === 'sc-' + k)); clearTimeout(via); via = setTimeout(() => document.querySelectorAll('.sc[data-d]:not(.on)').forEach(e => e.remove()), 1600); }; let i = 0; luce();
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return mostra(l.at(-1)); mostra(l[0]);
   if (l.length > 1) giro = setInterval(() => { if (!document.hidden) mostra(l[i = (i + 1) % l.length]); }, 5000);
 }
 const scenePercorso = t => scenari([luogoScena(scelta.da[2], scelta.da[3]), ...t.filter(x => x.bus).flatMap(x => [luogoScena(...x.fa), luogoScena(...x.fb)]), luogoScena(scelta.a[2], scelta.a[3])]);
-const SCENE = { Tutte: ['castelli', 'roma', 'fiumicino', 'gandolfo', 'viterbo', 'frascati', 'altolazio', 'mare', 'aniene', 'monti', 'ciampino'], Astral: ['castelli', 'genzano', 'albano', 'gandolfo', 'nemi', 'marino', 'velletri', 'altolazio', 'aniene', 'mare', 'monti'], Cotral: ['castelli', 'mare', 'altolazio', 'aniene', 'monti'], ATAC: ['roma'], Metro: ['roma'], Tram: ['roma'], Treni: ['roma', 'fiumicino', 'castelli', 'mare', 'altolazio'], 'Altri bus di Roma': ['roma'], 'FlixBus, BlaBlaCar Bus': ['roma', 'monti', 'mare'], Navi: ['mare'] };
+const SCENE = { Tutte: ['castelli', 'roma', 'fiumicino', 'gandolfo', 'viterbo', 'frascati', 'altolazio', 'mare', 'aniene', 'monti', 'ciampino'], Astral: ['castelli', 'genzano', 'albano', 'gandolfo', 'nemi', 'marino', 'velletri', 'altolazio', 'aniene', 'mare', 'monti'], Cotral: ['castelli', 'mare', 'altolazio', 'aniene', 'monti'], ATAC: ['roma'], Metro: ['roma'], Tram: ['roma'], Treni: ['roma', 'fiumicino', 'castelli', 'mare', 'altolazio', 'firenze', 'bologna', 'milano', 'napoli', 'venezia', 'torino'], 'Altri bus di Roma': ['roma'], 'FlixBus, BlaBlaCar Bus': ['roma', 'monti', 'mare', 'napoli', 'firenze', 'bologna', 'milano'], Navi: ['mare'] };
+// ad app vuota scorre il giro d'Italia, da nord a sud come un viaggio: si apre su Roma e poi riparte da un punto ogni volta diverso
+const giroItalia = () => { if (typeof SCENE_GIRO === 'undefined') return SCENE.Tutte; if (matchMedia('(prefers-reduced-motion:reduce)').matches) return ['roma']; const p = Math.floor(Math.random() * SCENE_GIRO.length); return ['roma', ...SCENE_GIRO.slice(p), ...SCENE_GIRO.slice(0, p)]; };
 function testata(tratti) {
   // con un percorso si vedono solo i mezzi usati, compresi taxi, Uber e i tratti a piedi
   const b = tratti.flatMap(t => t.taxi ? [['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber']] : t.bus || t.nav ? [[quale(t), quale(t) === 'metro' ? colore(t) : '', t.nav ? linea(t) : gestore(t)]] : t.min > 1 ? [['piedi', '', L('a piedi')]] : []);
@@ -290,7 +301,7 @@ $('filtri').addEventListener('click', e => {
   filtri(); if (scelta.da && scelta.a) cerca();
 });
 // senza una ricerca il disegno mostra tutti i mezzi
-const riposo = () => { mezzi([['metro', colore({ bus: 1, ente: 'Atac', tipo: 1, n: 'MEA' }), 'Metro'], ['tram', '', 'Tram'], ['metromare', '', 'Metromare'], ['treno', '', 'Trenitalia'], ['leonardo', '', 'Leonardo Express'], ['freccia', '', 'Frecciarossa'], ['intercity', '', 'Intercity'], ['cotral', '', 'Cotral'], ['atac', '', 'ATAC'], ['astral', '', 'Astral'], ['navetta', '', 'Fiumicino'], ['pullman', '', 'Pullman'], ['nave', '', L('Nave')], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['sharing', '', 'Car sharing'], ['bici', '', L('Bicicletta')], ['piedi', '', L('a piedi')]]); scenari(SCENE.Tutte); };
+const riposo = () => { mezzi([['metro', colore({ bus: 1, ente: 'Atac', tipo: 1, n: 'MEA' }), 'Metro'], ['tram', '', 'Tram'], ['metromare', '', 'Metromare'], ['treno', '', 'Trenitalia'], ['leonardo', '', 'Leonardo Express'], ['freccia', '', 'Frecciarossa'], ['intercity', '', 'Intercity'], ['cotral', '', 'Cotral'], ['atac', '', 'ATAC'], ['astral', '', 'Astral'], ['navetta', '', 'Fiumicino'], ['pullman', '', 'Pullman'], ['nave', '', L('Nave')], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['sharing', '', 'Car sharing'], ['bici', '', L('Bicicletta')], ['piedi', '', L('a piedi')]]); scenari(giroItalia()); };
 // azzera: svuota partenza, destinazione, filtri e risultati e rimette giorno e ora di adesso
 $('azzera').addEventListener('click', () => { ricerca++; setTimeout(ricorda);
   id++; scelta = { da: null, a: null }; trovati = []; $('da').value = $('a').value = ''; $('ris').innerHTML = '';
@@ -565,7 +576,7 @@ $('lf2').addEventListener('click', e => { const b = e.target.closest('[data-u]')
 $('lf2').addEventListener('change', e => { if (e.target.id === 'lp') { postoL = e.target.value; disegnaLinee(); } if (e.target.id === 'le') { enteL = e.target.value; disegnaLinee(); } });
 $('lz').addEventListener('change', e => { zonaL = e.target.value; enteL = udrL = postoL = ''; filtro = 'Tutte'; $('lq').value = ''; pulsanti(); caricaLinee(true); });
 // i mezzi del gruppo scelto compaiono anche nel disegno in alto
-const vetrina = () => { const m = (ente, tipo, n) => ({ bus: 1, ente, tipo, n, area: '' }); testata({ Tutte: [m('Astral', 3, '1'), m('Cotral', 3, '1'), m('Atac', 3, '1'), m('Trenitalia', 2, 'Treno'), m('Atac', 1, 'MEA')], Astral: [m('Astral', 3, '1')], Cotral: [m('Cotral', 3, '1'), m('Cotral', 2, 'Metromare')], ATAC: [m('Atac', 3, '1'), m('Atac', 0, '8'), m('Atac', 1, 'MEA')], Metro: [m('Atac', 1, 'MEA'), m('Atac', 1, 'MEB'), m('Atac', 1, 'MEC')], Tram: [m('Atac', 0, '8')], Treni: [m('Trenitalia', 2, 'Treno'), m('Trenitalia', 2, 'Leonardo Express')], 'Altri bus di Roma': [m('TROIANI', 3, '1')], 'FlixBus, BlaBlaCar Bus': [m('FlixBus', 3, 'FlixBus')], Navi: [m('Laziomar', 4, 'Laziomar')] }[filtro]); scenari(SCENE[filtro]); };
+const vetrina = () => { const m = (ente, tipo, n) => ({ bus: 1, ente, tipo, n, area: '' }); testata({ Tutte: [m('Astral', 3, '1'), m('Cotral', 3, '1'), m('Atac', 3, '1'), m('Trenitalia', 2, 'Treno'), m('Atac', 1, 'MEA')], Astral: [m('Astral', 3, '1')], Cotral: [m('Cotral', 3, '1'), m('Cotral', 2, 'Metromare')], ATAC: [m('Atac', 3, '1'), m('Atac', 0, '8'), m('Atac', 1, 'MEA')], Metro: [m('Atac', 1, 'MEA'), m('Atac', 1, 'MEB'), m('Atac', 1, 'MEC')], Tram: [m('Atac', 0, '8')], Treni: [m('Trenitalia', 2, 'Treno'), m('Trenitalia', 2, 'Leonardo Express')], 'Altri bus di Roma': [m('TROIANI', 3, '1')], 'FlixBus, BlaBlaCar Bus': [m('FlixBus', 3, 'FlixBus')], Navi: [m('Laziomar', 4, 'Laziomar')] }[filtro]); scenari(zonaL && typeof SCENE_ZONA !== 'undefined' && SCENE_ZONA[zonaL] || SCENE[filtro]); };
 $('lq').addEventListener('input', disegnaLinee);
 $('l-az').addEventListener('click', () => { $('lq').value = ''; filtro = 'Tutte'; udrL = postoL = enteL = ''; if (zonaL) { zonaL = ''; $('lz').value = ''; pulsanti(); return caricaLinee(true); } pulsanti(); sottoFiltri(); disegnaLinee(); });
 // novita' sui percorsi trovate dal confronto di ogni notte (novita.json): linee nuove, tornate, senza corse, fermate aggiunte o non piu' servite

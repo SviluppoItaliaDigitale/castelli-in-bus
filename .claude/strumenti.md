@@ -34,6 +34,13 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | `aeroporti.py` | Rilegge le partenze dei bus per Roma dai siti di Rome Airport Bus e SIT Bus Shuttle |
 | `scioperi.py` | Legge gli scioperi dal sito del Ministero dei Trasporti |
 
+## Disegni
+
+| Cosa | Dove | A cosa serve |
+|---|---|---|
+| Scene d'Italia | `www/scene.js` | 54 scene per il disegno in alto (monumenti e paesaggi fuori dal Lazio), l'elenco dei luoghi dove vale ogni scena, le scene di ogni zona e il giro d'Italia che scorre ad app vuota. Disegni originali di Claude, fatti il 27/12/2026 per quest'app |
+| Script che disegnano le scene | fuori dal repository (lavoro di Claude) | Tre script Python scritti per questo lavoro: disegnano le scene, ne fanno l'anteprima di giorno e di notte e scrivono `www/scene.js` controllando che dentro ci siano solo forme. Per cambiare una scena si corregge il disegno e si rigenera il file |
+
 ## Sicurezza
 
 | Cosa | Dove | A cosa serve |
