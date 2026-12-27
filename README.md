@@ -67,6 +67,16 @@ Che cosa non può fare da sola è scritto più sotto, in «Da aggiornare a mano�
 - Nella notte del cambio (ultima domenica di marzo e di ottobre) un'ora non esiste o si ripete: per i viaggi fra l'1 e le 4 l'app avvisa che gli orari fra le 2 e le 3 possono non valere.
 - Gli script della notte calcolano il giorno con il fuso `Europe/Rome`; i giorni si contano sul calendario, mai sommando 24 ore.
 
+## App Android
+
+L'app Android è la stessa pagina web, messa dentro Capacitor (cartella `android/`). Contiene la base dell'app; regioni e orari freschi li prende dalla copia online.
+
+- Le funzioni nuove arrivano con una versione nuova dell'app. L'app non apre mai il sito al posto della propria copia: l'opzione `server.url` di Capacitor non è fatta per le app pubblicate.
+- `www/versione.json` dice all'app se ne esiste una più nuova. `n` è il numero della versione pubblicata, `store` l'indirizzo della scheda su Google Play. L'app confronta il proprio numero con quello online: se è più basso mostra «È disponibile una versione più nuova dell’app». Finché `store` è vuoto non mostra nulla. A ogni versione pubblicata si aumenta `n`.
+- Il tasto indietro di Android chiude la cartina o la pagina aperta, poi torna alla prima scheda, poi esce.
+- Se la pagina non riesce a partire, per esempio su un telefono con «Android System WebView» troppo vecchio, in alto compare un avviso che dice che cosa aggiornare.
+- I dati salvati dall'app restano fuori dal backup di Android (`allowBackup="false"`).
+
 ## Punto di accesso nazionale
 
 Molte Regioni e aziende caricano i loro orari sul [Punto di accesso nazionale](https://www.cciss.it/nap/mmtis/public/static/multimodal) del Ministero delle Infrastrutture e dei Trasporti, in formato NeTEx. `strumenti/netex.py` li converte e li unisce agli altri: AIR Campania, SITA Sud, Busitalia Campania, Alilauro, TUA Abruzzo, Regione Molise, AMT Genova, Riviera Trasporti, ATC La Spezia, ATVO, APAM Mantova, ATB e Bergamo Trasporti, Lecco Trasporti, STPS Sondrio, Navigazione Laghi e altre aziende di Lombardia, Piemonte e Puglia. L'elenco è in `strumenti/fonti.json`, alla voce `nap`.
@@ -123,8 +133,12 @@ L'app non copia i dati del sito di RFI: per ogni stazione apre il tabellone uffi
 
 ## Privacy
 
+Informativa completa, in italiano e in inglese: https://sviluppoitaliadigitale.github.io/castelli-in-bus/privacy.html (file `www/privacy.html`).
+
 Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate a nessuno. Orari, meteo, binari e ritardi si scaricano come file uguali per tutti. Solo se chiedi la strada in auto, partenza e arrivo vanno al servizio di OpenStreetMap. Ultime ricerche, Casa, Lavoro e carburante restano sul dispositivo e si azzerano dalla scheda Info.
 
 ## Responsabilità
+
+Non è un'app ufficiale e non è collegata a Stato, Regioni, Comuni, altri enti pubblici o aziende di trasporto.
 
 Orari, percorsi e prezzi possono contenere errori o cambiare senza preavviso. Non siamo responsabili di errori di alcun genere, nei limiti consentiti dalla legge. Controlla sempre i canali ufficiali.

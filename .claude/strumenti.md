@@ -52,7 +52,7 @@ Sono installati solo nel progetto, con la versione esatta, senza aggiornamento a
 
 | Servizio | Per cosa | Condizioni |
 |---|---|---|
-| GitHub Pages (questo repository) | Orari e dati aggiornati | file uguali per tutti |
+| GitHub Pages (questo repository) | Orari e dati aggiornati; `versione.json` dice all'app Android se ne esiste una più nuova | file uguali per tutti |
 | Open-Meteo | Meteo nel disegno e avviso di maltempo | CC BY 4.0, sempre le stesse zone |
 | BusOne, `proxy.busone.app/trenitalia/siri-et.xml` | Binario e ritardo dei treni Trenitalia, nei percorsi e nel tabellone delle stazioni | gratis per privati ed enti senza scopo di lucro, solo usi non commerciali, con attribuzione; le altre organizzazioni devono chiedere il consenso scritto |
 | routing.openstreetmap.de (FOSSGIS) | Strada in auto, solo se la chiedi | partenza e arrivo vengono inviati al servizio |

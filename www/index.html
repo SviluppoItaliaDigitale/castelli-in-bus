@@ -22,6 +22,8 @@ button{cursor:pointer;min-height:44px;border:0;background:none}
 </style>
 </head>
 <body>
+<div id="nonparte" hidden translate="no" style="margin:16px;padding:14px 16px;border:2px solid #b3261e;border-radius:12px;font:600 16px/1.45 system-ui,sans-serif;color:#24121a;background:#fff3f1">L’app non è riuscita a partire su questo dispositivo. Aggiorna «Android System WebView» e «Chrome» dal Play Store (oppure il browser) e riapri l’app.<br><span lang="en" style="font-weight:400">The app could not start on this device. Update “Android System WebView” and “Chrome” from the Play Store (or your browser), then reopen the app.</span></div>
+<script>addEventListener('load', function () { if (!window.__partita) document.getElementById('nonparte').hidden = false; });</script>
 <style>
 header{background:var(--vino);color:#fff;padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px))}
 header .w{padding-top:18px}
@@ -112,6 +114,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 </style>
 <main>
 <section id="v-percorso">
+<div class="w" id="nuova" aria-live="polite"></div>
 <form class="w" id="f" autocomplete="off">
 <div class="dv">
 <div class="c"><label for="da">Partenza</label><input type="text" id="da" role="combobox" aria-expanded="false" aria-controls="s-da" placeholder="Paese, fermata o stazione"><ul class="sug" id="s-da" role="listbox" hidden></ul></div>
@@ -245,6 +248,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 <h2 style="margin-top:28px" translate="no">Taxi</h2>
 <div id="taxi-i" class="tx" translate="no"></div>
 <h2 style="margin-top:28px">Responsabilità</h2>
+<p>Non è un’app ufficiale e non è collegata a Stato, Regioni, Comuni o altri enti pubblici.</p>
 <p>Questa app è gratuita, indipendente e non collegata alle aziende di trasporto. Orari, percorsi e prezzi possono contenere errori o cambiare senza preavviso. Non siamo responsabili di errori di alcun genere, né di ritardi, corse perse, spese o danni, nei limiti consentiti dalla legge. Controlla sempre i canali ufficiali.</p>
 <p>Treni Trenitalia: binario e ritardo compaiono nel percorso poco prima della partenza, quando sono disponibili. C’è sempre il collegamento al tabellone ufficiale della stazione.</p>
 <p>Mancano i ritardi in tempo reale di bus, metro e navi e gli orari di Itabus, MarinoBus e delle grandi navi per Sardegna e Sicilia.</p>
@@ -262,6 +266,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 <p>La cartina delle linee carica lo sfondo da OpenStreetMap, che riceve solo la zona della mappa che guardi. La tua posizione sulla cartina resta sul dispositivo.</p>
 <p>Orari, meteo, binari e ritardi dei treni si scaricano come file uguali per tutti da GitHub, Open-Meteo e BusOne: il tuo percorso non viene inviato.</p>
 <p>Sul dispositivo restano anche Casa, Lavoro e il carburante scelto.</p>
+<p translate="no"><a href="https://sviluppoitaliadigitale.github.io/castelli-in-bus/privacy.html" target="_blank" rel="noopener">Privacy policy ↗</a></p>
 <button type="button" id="canc" class="lk">Azzera i dati salvati su questo dispositivo</button>
 <p translate="no" style="color:var(--soft);font-size:14px">Italia mobilità 1.0</p>
 </div></section>

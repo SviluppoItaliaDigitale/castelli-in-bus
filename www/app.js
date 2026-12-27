@@ -1,4 +1,6 @@
 {
+// Tempo massimo di una richiesta: sui telefoni non aggiornati la funzione manca e si va avanti senza limite.
+const scade = ms => AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
 document.documentElement.classList.toggle('mela', /^Apple/.test(navigator.vendor || ''));
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
 const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
@@ -60,7 +62,7 @@ const ZONE = [[41.73, 12.67], [41.89, 12.49], [41.79, 12.25], [41.68, 12.78], [4
 let meteo = null, fermo = 0, statoT = '';
 async function leggiMeteo() {
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ZONE.map(z => z[0])}&longitude=${ZONE.map(z => z[1])}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m&timezone=Europe%2FRome`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw 0;
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ZONE.map(z => z[0])}&longitude=${ZONE.map(z => z[1])}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m&timezone=Europe%2FRome`, { signal: scade(8000) }); if (!r.ok) throw 0;
     meteo = (await r.json()).map((x, i) => ({ la: ZONE[i][0], lo: ZONE[i][1], t: x.current.temperature_2m, c: x.current.weather_code, v: x.current.wind_speed_10m, r: x.current.wind_gusts_10m }));
   } catch { try { const m = await fetch('meteo.json').then(r => r.json()); meteo = Date.now() - new Date(m.ora) < 72e5 ? m.zone : null; } catch { meteo = null; } }
   luce();
@@ -783,7 +785,7 @@ const rtMin = s => { const m = /(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d)
 const rtQuando = (g, m) => { const [y, mo, d] = g.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, d, 0, m)).toISOString().slice(0, 16); }, rtNome = s => norm(s.replace(/^Stazione\s+/i, ''));
 async function rtLeggi(nuovo) {
   if (!rtBlocchi || nuovo || Date.now() - rtLetto > 55000) {
-    const x = await fetch('https://proxy.busone.app/trenitalia/siri-et.xml', { headers: { 'X-BusOne-Client': 'Italia mobilita, app gratuita (github.com/SviluppoItaliaDigitale/castelli-in-bus)', 'X-BusOne-Use': 'personal' }, signal: AbortSignal.timeout(15000) });
+    const x = await fetch('https://proxy.busone.app/trenitalia/siri-et.xml', { headers: { 'X-BusOne-Client': 'Italia mobilita, app gratuita (github.com/SviluppoItaliaDigitale/castelli-in-bus)', 'X-BusOne-Use': 'personal' }, signal: scade(15000) });
     if (!x.ok) return false; rtBlocchi = (await x.text()).split('<EstimatedVehicleJourney>'); rtLetto = Date.now();
   }
   return true;
@@ -872,7 +874,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.mappa) { const v = trovati[+b.dataset.mappa]; if (v && mostraRotta) mostraRotta(v); return; }
   if (b.dataset.strada) {
     const { da, a } = scelta, k = [da[2], da[3], a[2], a[3]].join(); b.disabled = true;
-    try { const r = await fetch(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${da[3]},${da[2]};${a[3]},${a[2]}?overview=false`, { signal: AbortSignal.timeout(12000) }).then(x => x.json()); if (r.code !== 'Ok') throw 0; strada = { k, km: r.routes[0].distance / 1000, min: Math.round(r.routes[0].duration / 60) }; if ($('auto-c')) $('auto-c').innerHTML = dentroAuto(); }
+    try { const r = await fetch(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${da[3]},${da[2]};${a[3]},${a[2]}?overview=false`, { signal: scade(12000) }).then(x => x.json()); if (r.code !== 'Ok') throw 0; strada = { k, km: r.routes[0].distance / 1000, min: Math.round(r.routes[0].duration / 60) }; if ($('auto-c')) $('auto-c').innerHTML = dentroAuto(); }
     catch { b.disabled = false; if ($('au-n')) $('au-n').textContent = L('Stima in linea d’aria: senza connessione non posso calcolare la strada.'); }
   } else if (b.dataset.ora) {
     const p = trovati.map(v => v.parte), k = b.dataset.ora; if (!p.length) return;
@@ -1196,8 +1198,20 @@ function lingua() {
   document.documentElement.lang = LINGUA; document.documentElement.dir = LINGUA === 'ar' ? 'rtl' : 'ltr';
   for (const [f, x] of fissi) f(L(x)); $('voli').innerHTML = voli(); disegnaScalo(); $('s-grandi').innerHTML = ''; if (!$('as-s').hidden) scheda2('s', true); if (stDati) disegnaStazione(); else $('sr').innerHTML = `<p class="stato">${L('Scegli una stazione o scrivi il suo nome.')}</p>`; mezziPrimi(); svelti(); filtri(); $('compra-i').innerHTML = variano() + compra(Object.keys(COMPRA)); $('taxi-i').innerHTML = `<h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni([...TEL.castelli, ...TEL.roma])}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div><p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>`; pulsanti(); ultima = '';
   if (giorni.length) $('per').textContent = L('Orari disponibili fino al {d}.', { d: lungo(giorni.at(-1)) }) + (AGG?.giorno ? ' ' + L(vivo ? 'Dati aggiornati il {d}: si aggiornano da soli ogni notte.' : 'Dati aggiornati il {d}.', { d: lungo(AGG.giorno) }) : '');
-  infoStato(); if (NOVITA && $('nov').innerHTML) novita();
+  infoStato(); avvisoNuova(); if (NOVITA && $('nov').innerHTML) novita();
 }
+// Dentro l'app Android. I dati si aggiornano da soli dalla copia online; le funzioni nuove arrivano con una versione nuova dell'app.
+// Quando online c'e' scritto che ne e' uscita una piu' nuova di questa (versione.json, con l'indirizzo dello store), compare l'invito ad aggiornarla.
+let NUOVA = '';
+const DENTRO = !!window.Capacitor?.isNativePlatform?.(), avvisoNuova = () => { $('nuova').innerHTML = NUOVA ? `<p class="avv" style="margin:14px 0 0">${L('È disponibile una versione più nuova dell’app.')} <a href="${esc(NUOVA)}" target="_blank" rel="noopener" style="font-weight:700;color:inherit">${L('Aggiorna')} ↗</a></p>` : ''; };
+// Tasto indietro di Android: chiude la cartina o la pagina aperta, poi torna alla prima scheda, poi esce dall'app.
+{ const App = window.Capacitor?.Plugins?.App;
+  if (DENTRO && App?.addListener) App.addListener('backButton', () => {
+    const d = document.querySelector('dialog[open]'); if (d) return d.close();
+    if (!$('l-una').hidden && $('ind')) return $('ind').click();
+    if (document.querySelector('nav [aria-current]')?.dataset.v !== 'percorso') return document.querySelector('nav [data-v=percorso]').click();
+    App.exitApp?.();
+  }); }
 // come l'app si tiene aggiornata da sola, e che cosa e' successo stanotte alle fonti (stato.json)
 function infoStato() {
   const t = Object.keys(STATO?.tenute || {}).length, n = (STATO?.nuove || []).map(x => x.attribuzione || (x.file ? `${x.file} (${x.origine}, ${x.regione})` : `${x.nome} (${x.origine})`));
@@ -1210,10 +1224,11 @@ $('lingua').addEventListener('change', e => { cambiaLingua(e.target.value); mem.
 const REMOTO = window.ORARI_URL || 'https://sviluppoitaliadigitale.github.io/castelli-in-bus/';
 async function scegliBase() {
   const locale = await fetch('dati/giorni.json').then(r => r.json()); let base = '';
-  try { const r = await fetch(REMOTO + 'dati/giorni.json', { cache: 'no-cache', signal: AbortSignal.timeout(5000) }); if (r.ok) { const g = await r.json(); vivo = Array.isArray(g); if (Array.isArray(g) && g.at(-1) > locale.at(-1)) { base = REMOTO; mem.set('base', base); } } }
+  try { const r = await fetch(REMOTO + 'dati/giorni.json', { cache: 'no-cache', signal: scade(5000) }); if (r.ok) { const g = await r.json(); vivo = Array.isArray(g); if (Array.isArray(g) && g.at(-1) > locale.at(-1)) { base = REMOTO; mem.set('base', base); } } }
   catch { if (mem.get('base') && !locale.includes(iso(oraItalia()))) base = mem.get('base'); }
   motore.postMessage({ base, remoto: REMOTO }); return base;
 }
+if (DENTRO) Promise.all([fetch('versione.json').then(r => r.json()), fetch(REMOTO + 'versione.json', { cache: 'no-store', signal: scade(6000) }).then(r => r.json())]).then(([qui, online]) => { if (online.n > qui.n && /^https:\/\/play\.google\.com\//.test(online.store || '')) { NUOVA = online.store; avvisoNuova(); } }).catch(() => {});
 leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 9e5);
 (async () => {
   try {
@@ -1244,4 +1259,5 @@ leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 9e5);
     }
   } catch { $('ris').innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); }
 })();
+window.__partita = true; // letto da index.html: se manca, l'app non e' partita e la pagina lo dice
 }
