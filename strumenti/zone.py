@@ -21,7 +21,8 @@ def fermate(f, ok):
     return sorted((x for x in list(L('stops.txt'))[1:] if x[0] in usate), key=lambda x: x[0] not in ferro), ferro, usate
 tutte, _, passaggi = fermate(f'{D}/unito.zip', lambda i: i[0] in 'ARCF')
 for x in tutte: conta(float(x[2]), float(x[3]), '', passaggi[x[0]])
-for k in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonti.json'), encoding='utf8'))['zone']:
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fonti
+for k in fonti.leggi()['zone']:
     f = f'{D}/zona-{k}.zip'
     if not os.path.exists(f): continue
     E = json.load(open(f + '.etichette.json')); g = {}; out = []

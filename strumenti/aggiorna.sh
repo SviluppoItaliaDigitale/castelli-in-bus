@@ -5,7 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 D=lavoro; mkdir -p "$D"
 # con SENZA_SCARICO=1 si riusano i file gia' scaricati (per le prove sul proprio computer)
-if [ -z "${SENZA_SCARICO:-}" ]; then find "$D" -mindepth 1 -maxdepth 1 ! -name overture ! -name air -exec rm -rf {} +; python3 strumenti/scarica.py "$D"; fi
+# prima dello scarico catalogo.py guarda se nei cataloghi pubblici ci sono fonti nuove e le aggiunge da solo (se non riesce restano quelle note)
+if [ -z "${SENZA_SCARICO:-}" ]; then
+  find "$D" -mindepth 1 -maxdepth 1 ! -name overture ! -name air ! -name tenuti ! -name stato -exec rm -rf {} +
+  python3 strumenti/catalogo.py "$D" || echo "catalogo: non letto, restano le fonti note"
+  python3 strumenti/scarica.py "$D"
+fi
 read -r DAL N P U < <(python3 strumenti/giorni_utili.py "$D" 8)
 python3 strumenti/prepara_gtfs.py "$D" "$D/roma.zip" "$D/unito.zip" "$P" "$U"
 TZ=Europe/Rome node --max-old-space-size=6000 strumenti/genera_orari.mjs "$D/unito.zip" "$D/out" "$DAL" "$N"
@@ -22,13 +27,17 @@ zona() {
   then echo "zona $Z pronta"; else echo "zona $Z saltata"; tail -n 5 "$D/zona-$Z.log" || true; rm -f "$D/zona-$Z.zip" "$D/zone/dati/$Z-"*; fi
 }
 if [ -z "${SOLO_LAZIO:-}" ]; then
-  read -r -a ZZ < <(python3 -c 'import json; print(*json.load(open("strumenti/fonti.json", encoding="utf8"))["zone"])')
+  read -r -a ZZ < <(python3 strumenti/fonti.py)
   # due alla volta solo se c'e' memoria per farlo (almeno 12 GB), altrimenti una dopo l'altra
   if [ "$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo)" -ge 12 ]; then
     ( for ((i = 0; i < ${#ZZ[@]}; i += 2)); do zona "${ZZ[i]}"; done ) & ( for ((i = 1; i < ${#ZZ[@]}; i += 2)); do zona "${ZZ[i]}"; done ) & wait
   else for Z in "${ZZ[@]}"; do zona "$Z"; done; fi
 fi
 python3 strumenti/zone.py "$D" "$D/zone"
+# novita' sui percorsi (confronto con le notti prima) e stato delle fonti (orari finiti, copie tenute, fonti nuove):
+# se uno dei due non riesce l'app resta senza quell'informazione e gli orari si aggiornano lo stesso
+python3 strumenti/novita.py "$D" && cp "$D/novita.json" "$D/zone/dati/novita.json" || echo "novita': errore imprevisto, per stanotte niente confronto dei percorsi"
+python3 strumenti/stato.py "$D" "$D/zone/dati/stato.json" || echo "stato delle fonti: errore imprevisto"
 # dati di contorno: se uno di questi non riesce resta il file di prima e gli orari si aggiornano lo stesso
 python3 strumenti/tabelloni.py "$D" www/rfi.json || echo "tabelloni: errore imprevisto, resta il file di prima"
 python3 strumenti/carburanti.py www/carburanti.json || echo "carburanti: errore imprevisto, resta il file di prima"

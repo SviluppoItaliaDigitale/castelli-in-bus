@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Converte in GTFS un orario NeTEx (profilo italiano, livello 1) del Punto di accesso nazionale: fermate con la loro posizione, linee, corse e
-giorni di servizio veri (calendario giorno per giorno, feste comprese). Uso: netex.py file.xml.gz uscita.zip [nome dell'azienda] [giorni in avanti]"""
+giorni di servizio veri (calendario giorno per giorno, feste comprese). Oltre ai prossimi giorni scrive le ultime settimane dell'orario:
+servono a prepara_gtfs.py per tenere online le linee quando il file scade (proroga.py). Uso: netex.py file.xml.gz uscita.zip [nome dell'azienda] [giorni in avanti]"""
 import csv, datetime as dt, gzip, io, json, math, os, re, sys, unicodedata, zipfile
 import xml.etree.ElementTree as ET
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import proroga
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 GIORNI = {'monday': 0, 'tuesday': 1, 'wednesday': 2, 'thursday': 3, 'friday': 4, 'saturday': 5, 'sunday': 6}
@@ -151,7 +153,27 @@ def converti(percorso, uscita, azienda='', avanti=16, oggi=None):
             oggi = dt.datetime.now(ZoneInfo('Europe/Rome')).date()
         except Exception: oggi = dt.date.today()
     dal, al = oggi - dt.timedelta(1), oggi + dt.timedelta(avanti)
-    A = leggi(percorso, dal, al); G = giorni_di_servizio(A, dal, al); P = Paesi()
+    # si guarda anche indietro: se il file e' scaduto serve sapere quando e che cosa passava nelle ultime settimane
+    A = leggi(percorso, dal, al); G = giorni_di_servizio(A, oggi - dt.timedelta(proroga.MASSIMO + proroga.INDIETRO), al); P = Paesi()
+    # Regione Marche: la corsa indica il calendario («...DayType:START_301_105757») e i giorni sono tipi con un numero in fondo («...105757-001»)
+    GB = {}
+    for t, v in G.items():
+        m = re.match(r'^(.*)-\d{1,4}$', t)
+        if m: GB.setdefault(m[1], set()).update(v)
+    memo = {}
+    def date_di(tipi, tra):
+        k = (tuple(tipi), tra)
+        if k not in memo:
+            date = set()
+            for t in tipi: date |= G.get(t) or GB.get(t, set())
+            if tra[0] or tra[1]: date = {d for d in date if (not tra[0] or d >= tra[0]) and (not tra[1] or d <= tra[1])}
+            memo[k] = frozenset(date)
+        return memo[k]
+    tutte = set()
+    for c in A['corse']: tutte |= date_di(c[2], c[7])
+    if not tutte: raise SystemExit(f'{os.path.basename(percorso)}: nessun giorno di servizio negli ultimi {proroga.MASSIMO} giorni ({len(A["corse"])} corse nel file); validita\' del file {A["valido"]}')
+    # se l'orario finisce dentro i prossimi giorni (o e' gia' finito) servono anche le sue ultime settimane, da cui prendere i giorni di riferimento
+    primo, ultimo = min(tutte), max(tutte); inizio = dal if ultimo >= al else min(ultimo, oggi) - dt.timedelta(proroga.INDIETRO)
     # dove la linea non ha una sigla pubblica si prende quella scritta nel nome delle corse (AIR Campania): la piu' frequente per linea
     import collections
     sigle = collections.defaultdict(collections.Counter)
@@ -170,9 +192,7 @@ def converti(percorso, uscita, azienda='', avanti=16, oggi=None):
     def ore(t, off):
         h, m, s = (t.split(':') + ['0', '0'])[:3]; return int(h) * 60 + int(m) + 1440 * off
     for cid, cnome, tipi, perc, linea, oper, pas, tra in A['corse']:
-        date = set()
-        for t in tipi: date |= G.get(t, set())
-        if tra[0] or tra[1]: date = {d for d in date if (not tra[0] or d >= tra[0]) and (not tra[1] or d <= tra[1])}
+        date = {d for d in date_di(tipi, tra) if d >= inizio}
         if not date: salt['senza_giorni'] += 1; continue
         seq = []
         for pref, a, oa, d, od in pas:
@@ -203,7 +223,7 @@ def converti(percorso, uscita, azienda='', avanti=16, oggi=None):
         trips.append([rid, None, cid, meta])
         times.extend((cid, a, d, f, i) for i, (_, a, d, f) in enumerate(seq))
     for i, date in viste.values(): trips[i][1] = servizi.setdefault(tuple(sorted(date)), f'S{len(servizi)}')
-    if not trips: raise SystemExit(f'{os.path.basename(percorso)}: nessuna corsa nei prossimi giorni ({salt}); validita\' del file {A["valido"]}')
+    if not trips: raise SystemExit(f'{os.path.basename(percorso)}: nessuna corsa utilizzabile ({salt}); validita\' del file {A["valido"]}')
     hms = lambda m: f'{m // 60:02d}:{m % 60:02d}:00'
     nomi = sorted({r[0] for r in routes.values()})
     with zipfile.ZipFile(uscita, 'w', zipfile.ZIP_DEFLATED) as z:
@@ -215,7 +235,9 @@ def converti(percorso, uscita, azienda='', avanti=16, oggi=None):
         scrivi('trips.txt', ['route_id', 'service_id', 'trip_id', 'trip_headsign'], [(r.replace(':', '_'), s, t.replace(':', '_'), m) for r, s, t, m in trips])
         scrivi('stop_times.txt', ['trip_id', 'arrival_time', 'departure_time', 'stop_id', 'stop_sequence'], [(t.replace(':', '_'), hms(a), hms(d), f.replace(':', '_'), i) for t, a, d, f, i in times])
         scrivi('calendar_dates.txt', ['service_id', 'date', 'exception_type'], [(s, d.strftime('%Y%m%d'), 1) for k, s in servizi.items() for d in k])
-    return dict(corse=len(trips), linee=len(routes), fermate=len(stops), saltate=salt, valido=[str(x) for x in (A['valido'] or ())], aziende=nomi)
+        # primo e ultimo giorno con corse nel file intero (non solo nei giorni scritti qui): prepara_gtfs.py li usa per capire se l'orario e' scaduto
+        scrivi('feed_info.txt', ['feed_publisher_name', 'feed_publisher_url', 'feed_lang', 'feed_start_date', 'feed_end_date'], [(azienda or 'Punto di accesso nazionale', 'https://www.cciss.it/nap/', 'it', primo.strftime('%Y%m%d'), ultimo.strftime('%Y%m%d'))])
+    return dict(corse=len(trips), linee=len(routes), fermate=len(stops), saltate=salt, valido=[str(x) for x in (A['valido'] or ())], aziende=nomi, primo=str(primo), ultimo=str(ultimo))
 
 if __name__ == '__main__':
     r = converti(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else '', int(sys.argv[4]) if len(sys.argv) > 4 else 16)

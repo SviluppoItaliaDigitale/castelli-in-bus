@@ -19,6 +19,10 @@
   "cerignola": "https://raw.githubusercontent.com/Comune-di-Cerignola/trasporti-gtfs/main/Cerignola_static_gtfs.zip"
  },
  "nomi": {
+  "nap_ATMA": "ATMA",
+  "nap_ADRIABUS": "Adriabus",
+  "nap_START": "Start",
+  "nap_TRASFER": "Trasfer",
   "Piemonte-Gruppo-Torinese-Trasporti": "GTT Torino",
   "Liguria-Genova": "AMT Genova",
   "Lombardia-ATM": "ATM Milano",
@@ -88,7 +92,7 @@
   "nap_NLI": "Navigazione Lago d'Iseo"
  },
  "nap": {
-  "_": "Orari ufficiali del Punto di accesso nazionale (www.cciss.it/nap): file NeTEx di livello 1 caricati da Regioni e aziende, convertiti da netex.py. A ogni nome il numero della risorsa nel catalogo. Una fonte scaduta o vuota quella notte si salta da sola e torna quando viene caricato il file nuovo.",
+  "_": "Orari ufficiali del Punto di accesso nazionale (www.cciss.it/nap): file NeTEx di livello 1 caricati da Regioni e aziende, convertiti da netex.py. A ogni nome il numero della risorsa nel catalogo. Un file scaduto resta con il suo ultimo orario, segnalato (proroga.py); se arriva vuoto o non risponde resta la copia tenuta dalle notti prima (scarica.py). I file nuovi che compaiono nel catalogo li aggiunge da solo catalogo.py.",
   "nap_AIR": 159896,
   "nap_SITA_SUD": 159777,
   "nap_COSAT": 159913,

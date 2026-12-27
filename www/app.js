@@ -4,6 +4,13 @@ const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']
 const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const minuti = n => L('{n} min', { n }), dur = m => m < 60 ? minuti(m) : L('{n} h', { n: Math.floor(m / 60) }) + (m % 60 ? ' ' + minuti(m % 60) : '');
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+// L'ora e il giorno sono sempre quelli italiani, anche se il telefono e' impostato su un altro fuso; ora solare e ora legale le conosce il sistema.
+// scartoIT: minuti fra l'ora italiana e l'ora universale in un dato momento (60 con l'ora solare, 120 con l'ora legale).
+const scartoIT = d => { try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, +x.value])); return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(d.getTime() / 1000) * 1000) / 60000); } catch { return -d.getTimezoneOffset(); } };
+// oraItalia: una data le cui ore, minuti e giorno (letti con getHours, getDate...) sono quelli di un orologio in Italia adesso
+const oraItalia = () => { const d = new Date(); return new Date(d.getTime() + (scartoIT(d) + d.getTimezoneOffset()) * 60000); };
+// notte in cui cambia l'ora (ultima domenica di marzo e di ottobre): quel giorno lo scarto di notte e' diverso da quello di mezzogiorno
+const cambiaOra = g => { const [y, m, d] = g.split('-').map(Number); return scartoIT(new Date(Date.UTC(y, m - 1, d, 11))) !== scartoIT(new Date(Date.UTC(y, m - 1, d, 0, 30))); };
 const mem = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 // colori pubblicati: Astral e ATAC dai rispettivi siti, Cotral e metro dai file degli orari; --ente2 è il secondo colore dell'etichetta
@@ -43,10 +50,10 @@ function luci(k) {
   g.querySelectorAll('*').forEach(e => { if (e.tagName === 'g') return; if (FINESTRE.includes(e.getAttribute('fill'))) e.setAttribute('fill', '#ffd76e'); else e.remove(); }); $('luci').replaceChildren(g);
 }
 function luce() {
-  const v = !$('v-percorso').hidden && $('g').value && $('o').value, [a, m, d] = (v ? $('g').value : iso(new Date())).split('-').map(Number), min = v ? $('o').value.split(':').reduce((h, x) => h * 60 + +x, 0) : adesso();
+  const v = !$('v-percorso').hidden && $('g').value && $('o').value, [a, m, d] = (v ? $('g').value : iso(oraItalia())).split('-').map(Number), min = v ? $('o').value.split(':').reduce((h, x) => h * 60 + +x, 0) : adesso();
   const g = new Date(a, m - 1, d, 12), n = Math.round((g - new Date(a, 0, 1, 12)) / 864e5) + 1, r = Math.PI / 180, dec = -23.44 * Math.cos(2 * Math.PI / 365 * (n + 10)) * r, b = 2 * Math.PI * (n - 81) / 364, eq = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
-  const arco = Math.acos((Math.sin(-.833 * r) - Math.sin(41.8 * r) * Math.sin(dec)) / (Math.cos(41.8 * r) * Math.cos(dec))) / r * 4, mezzo = 720 - 12.6 * 4 - eq - g.getTimezoneOffset(), alba = mezzo - arco, tram = mezzo + arco, c = document.querySelector('.scena').classList;
-  const sera = Math.abs(min - alba) < 30 || Math.abs(min - tram) < 30; c.toggle('sera', sera); c.toggle('notte', !sera && (min < alba || min > tram)); tempo(!v || ($('g').value === iso(new Date()) && Math.abs(min - adesso()) < 180));
+  const arco = Math.acos((Math.sin(-.833 * r) - Math.sin(41.8 * r) * Math.sin(dec)) / (Math.cos(41.8 * r) * Math.cos(dec))) / r * 4, mezzo = 720 - 12.6 * 4 - eq + scartoIT(new Date(Date.UTC(a, m - 1, d, 11))), alba = mezzo - arco, tram = mezzo + arco, c = document.querySelector('.scena').classList;
+  const sera = Math.abs(min - alba) < 30 || Math.abs(min - tram) < 30; c.toggle('sera', sera); c.toggle('notte', !sera && (min < alba || min > tram)); tempo(!v || ($('g').value === iso(oraItalia()) && Math.abs(min - adesso()) < 180));
 }
 // meteo di adesso nel disegno. Si chiedono sempre le stesse zone e si sceglie qui la piu' vicina alla partenza: il viaggio non esce dal telefono
 const ZONE = [[41.73, 12.67], [41.89, 12.49], [41.79, 12.25], [41.68, 12.78], [41.47, 12.9], [41.64, 13.35], [42.42, 12.1], [42.4, 12.86], [42.09, 11.8], [41.45, 12.62], [41.96, 12.8], [41.26, 13.6]];
@@ -275,7 +282,7 @@ $('azzera').addEventListener('click', () => { ricerca++; setTimeout(ricorda);
   modi = [0, 1, 2, 3, 4]; ordina = 'Consigliato'; primo = ''; mezziPrimi(); svelti(); filtri(); $('m-p').click();
   $('g').value = oggiG(); $('o').value = hm(adesso()); riposo(); scrollTo(0, 0);
 });
-let scioperi = null;
+let scioperi = null, STATO = null, NOVITA = null;
 const data = g => { const [y, m, d] = g.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'long' }); };
 // nel Lazio o subito accanto (due rettangoli, tolta la conca di Terni): serve per gli scioperi che riguardano solo Roma e il Lazio e per mettere prima i luoghi del Lazio nella ricerca
 const nelLazio = (la, lo) => la > 40.78 && la < 42.84 && (la >= 41.9 ? lo > 11.45 && lo < 13.35 && !(la > 42.48 && lo > 12.28 && lo < 12.76) : lo > 11.95 && lo < (la < 41.35 ? 13.88 : 14.03));
@@ -296,6 +303,20 @@ function scioperoPer(v) {
   const g = $('g').value;
   return (scioperi?.elenco || []).filter(x => x.dal <= g && x.al >= g && v.tratti.some(t => colpito(x, t))).map(x => `<p class="avv2">⚠ ${L('Sciopero')}: ${esc(x.aziende || '')}, ${esc(x.ore || '')}${x.stato === 'possibile' ? ', ' + L('possibile, da confermare') : ''}${x.fasce ? '. ' + L('Fasce garantite: {x}', { x: esc(x.fasce) }) : ''}. ${L('Controlla prima di partire.')}</p>`).join('');
 }
+// orario finito: l'azienda ha pubblicato gli orari fino a un certo giorno (stato.json); per i giorni dopo restano le linee con l'ultimo orario noto, e lo diciamo
+const dataAnno = g => { const [y, m, d] = g.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }); };
+const finitoIl = (t, zona, g) => { const d = STATO?.scaduti?.[t.udr === 'z' ? zona : '']?.[t.ente === 'Astral' ? 'Astral|' + (t.udr || 4) : t.ente]; return d && g > d ? d : ''; };
+const testoFinito = d => L('Orario pubblicato fino al {d}: per questo giorno vale l’ultimo orario noto. Verifica con l’azienda.', { d: dataAnno(d) });
+function finitoPer(v) {
+  const g = $('g').value, z = zonaDi(scelta.da), chi = new Map();
+  for (const t of v.tratti) { const d = t.bus && finitoIl(t, z, g); if (d) chi.set(gestore(t), d); }
+  return [...chi].map(([a, d]) => `<p class="avv2">⚠ <span translate="no">${esc(a)}</span>: ${testoFinito(d)}</p>`).join('');
+}
+// viaggio di notte nel giorno in cui cambia l'ora: fra le 2 e le 3 gli orari pubblicati possono non valere (un'ora non esiste o si ripete)
+function oraPer(v) {
+  const g = $('g').value, [y, m, d] = g.split('-').map(Number), T = v.tratti.filter(t => t.bus), fra = (a, b) => T.some(t => t.p < b && t.r >= a);
+  return (cambiaOra(g) && fra(60, 240)) || (cambiaOra(iso(new Date(y, m - 1, d + 1))) && fra(1500, 1680)) ? `<p class="avv2">⚠ ${L('In questa notte cambia l’ora: gli orari tra le 2 e le 3 possono non valere. Verifica con l’azienda.')}</p>` : '';
+}
 // maltempo adesso vicino alla partenza (pioggia forte, neve, nebbia, temporale, raffiche): solo per chi parte entro tre ore
 function maltempo(min) {
   if ($('g').value !== oggiG() || !meteo || Math.abs(min - adesso()) > 180) return ''; const da = [scelta.da[2], scelta.da[3]], m = meteo.reduce((a, b) => dist(...da, b.la, b.lo) < dist(...da, a.la, a.lo) ? b : a);
@@ -306,7 +327,7 @@ function carta(v, titolo, i) {
   // attesa alla fermata prima di salire sul mezzo k: da quando ci arrivi (tratto a piedi compreso) a quando parte
   const sosta = k => { const n = margine(T, k), s = stretta(T, k); return s !== null ? `<b class="tardi">⚠ ${testoStretta(s)}</b>` : n === null || n < 1 ? '' : L('Attesa: {n} min', { n }); };
   // avvisi in cima alla scheda: sciopero nella data scelta e cambi con pochi minuti di margine
-  const stretti = T.map((t, k) => stretta(T, k)).filter(n => n !== null), avvisi = scioperoPer(v) + (stretti.length ? `<p class="avv2">⚠ ${testoStretta(Math.min(...stretti))}</p>` : '');
+  const stretti = T.map((t, k) => stretta(T, k)).filter(n => n !== null), avvisi = scioperoPer(v) + finitoPer(v) + oraPer(v) + (stretti.length ? `<p class="avv2">⚠ ${testoStretta(Math.min(...stretti))}</p>` : '');
   const tabellone = t => t.tipo === 2 && ['Trenitalia', 'Italo', 'Trenord'].includes(t.ente) ? `<a class="tab" target="_blank" rel="noopener" href="${RFI[t.da] ? `https://iechub.rfi.it/ArriviPartenze/${['en', 'fr', 'de'].includes(LINGUA) ? LINGUA + '/' : ''}ArrivalsDepartures/Monitor?PlaceId=${RFI[t.da]}&amp;Arrivals=False` : 'https://www.viaggiatreno.it/infomobilita/index.jsp'}">${L('Binario e ritardi in tempo reale')} ↗</a>` : '';
   const fasi = T.map((t, k) => t.nav
     ? `<li style="--ente:${colore(t)}"><time>${hm(t.p)}</time><div>${k ? (t.nav === 'Navetta Ciampino' ? 'Ciampino aeroporto' : 'Fiumicino aeroporto, terminal') : esc(scelta.da[0])}<br><span class="t">${linea(t)}</span>${(k ? scelta.a : scelta.da)[5] ? ' ' + L(k ? 'Scendi a' : 'Sali a') + ` <strong translate="no">${esc(fermaAz(k ? scelta.a : scelta.da, !!k))}</strong>` : ''}<small>${L('Attesa fino a {n} min', { n: t.ogni })}, ${k && (/Cargo City/.test(scelta.a[0]) || ['car', 'spe', 'ser'].includes(scelta.a[5])) ? L('tragitto oltre 15 min, passando dall’Hilton') : L('tragitto circa {n} min', { n: t.via })}</small></div></li>` : t.bus
@@ -482,7 +503,7 @@ function apri(x) {
   if (x === 'navette') mezziScalo(); else if (x === 'percorso' && scelta.da && scelta.a) testata(trovati[0]?.tratti || []), scenePercorso(trovati[0]?.tratti || []); else if (x === 'percorso') riposo();
   if (x === 'vicino') vicini(); if (x === 'linee') caricaLinee();
 }
-const oggiG = () => { const o = iso(new Date()); return giorni.includes(o) ? o : giorni[0]; }, adesso = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const oggiG = () => { const o = iso(oraItalia()); return giorni.includes(o) ? o : giorni[0]; }, adesso = () => { const d = oraItalia(); return d.getHours() * 60 + d.getMinutes(); };
 const posizione = (k, fatto, errore) => { const no = () => errore(L('Posizione non disponibile. Consenti l’accesso alla posizione oppure scrivi il paese o la fermata.')); if (!navigator.geolocation) return no(); navigator.geolocation.getCurrentPosition(p => { scelta[k] = [L('La mia posizione'), 'Centri', p.coords.latitude, p.coords.longitude]; $(k).value = scelta[k][0]; fatto(); }, no, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }); };
 $('gps').addEventListener('click', () => posizione('da', () => scelta.a && cerca(), t => { $('ris').innerHTML = avviso(t); }));
 $('gps2').addEventListener('click', () => posizione('vq', vicini, t => { $('vr').innerHTML = avviso(t); }));
@@ -517,7 +538,27 @@ $('lz').addEventListener('change', e => { zonaL = e.target.value; enteL = udrL =
 const vetrina = () => { const m = (ente, tipo, n) => ({ bus: 1, ente, tipo, n, area: '' }); testata({ Tutte: [m('Astral', 3, '1'), m('Cotral', 3, '1'), m('Atac', 3, '1'), m('Trenitalia', 2, 'Treno'), m('Atac', 1, 'MEA')], Astral: [m('Astral', 3, '1')], Cotral: [m('Cotral', 3, '1'), m('Cotral', 2, 'Metromare')], ATAC: [m('Atac', 3, '1'), m('Atac', 0, '8'), m('Atac', 1, 'MEA')], Metro: [m('Atac', 1, 'MEA'), m('Atac', 1, 'MEB'), m('Atac', 1, 'MEC')], Tram: [m('Atac', 0, '8')], Treni: [m('Trenitalia', 2, 'Treno'), m('Trenitalia', 2, 'Leonardo Express')], 'Altri bus di Roma': [m('TROIANI', 3, '1')], 'FlixBus, BlaBlaCar Bus': [m('FlixBus', 3, 'FlixBus')], Navi: [m('Laziomar', 4, 'Laziomar')] }[filtro]); scenari(SCENE[filtro]); };
 $('lq').addEventListener('input', disegnaLinee);
 $('l-az').addEventListener('click', () => { $('lq').value = ''; filtro = 'Tutte'; udrL = postoL = enteL = ''; if (zonaL) { zonaL = ''; $('lz').value = ''; pulsanti(); return caricaLinee(true); } pulsanti(); sottoFiltri(); disegnaLinee(); });
+// novita' sui percorsi trovate dal confronto di ogni notte (novita.json): linee nuove, tornate, senza corse, fermate aggiunte o non piu' servite
+const TIPI_NOV = { a: 'Linee nuove', n: 'Linee nuove', r: 'Linee tornate negli orari', s: 'Linee senza corse da tre settimane', c: 'Percorsi cambiati' };
+// l'ultima modifica al percorso di una linea trovata dal confronto notturno, da mostrare nella sua pagina (stessa chiave di novita.py: azienda e linea)
+const chiaveNov = t => t.udr === 'z' ? [t.ente, t.n] : t.ente === 'Astral' ? ['Astral UdR ' + (t.udr || 4), t.n] : t.ente === 'Cotral' ? ['Cotral', t.n === 'Cotral' ? t.area : `${t.n} ${t.area || ''}`.trim()] : [t.ente, t.n];
+const nomiNov = l => l.map(n => `<span translate="no">${esc(n)}</span>`).join(', '), altreNov = (n, m) => n > m ? ' ' + L('e altre {n}', { n: (n - m).toLocaleString(LOC) }) : '';
+const testoCambiata = c => `${c.np ? `${L('Fermate aggiunte')}: ${nomiNov(c.piu)}${altreNov(c.np, c.piu.length)}. ` : ''}${c.nm ? `${L('Fermate non più servite')}: ${nomiNov(c.meno)}${altreNov(c.nm, c.meno.length)}.` : ''}`;
+function cambiata(t, zona) {
+  const [a, l] = chiaveNov(t);
+  for (const x of NOVITA?.voci || []) if (x.t === 'c' && (x.z || '') === zona && x.a === a) { const c = (x.l || []).find(c => c.n === l); if (c) return { g: x.g, c }; }
+  return null;
+}
+async function novita() {
+  const B = $('nov'), z = zonaL; if (!NOVITA) { try { NOVITA = await leggiJ('dati/novita.json'); } catch { B.innerHTML = ''; return; } } if (z !== zonaL) return;
+  const v = (NOVITA.voci || []).filter(x => (x.z || '') === z && TIPI_NOV[x.t] && Array.isArray(x.l)), aperto = B.querySelector('details')?.open;
+  if (!v.length) { B.innerHTML = NOVITA.giorno ? `<p class="stato" style="padding:0 0 10px">${L('Nessuna novità recente sui percorsi.')}</p>` : ''; return; }
+  const perG = new Map(); for (const x of v) perG.set(x.g, [...(perG.get(x.g) || []), x]);
+  const nomi = nomiNov, altre = altreNov, voce = c => `<li><span class="t" translate="no">${esc(c.n)}</span> ${testoCambiata(c)}</li>`;
+  B.innerHTML = `<details class="nov"${aperto ? ' open' : ''}><summary>${L('Novità sui percorsi')}</summary><p>${L('Trovate confrontando gli orari pubblicati, notte per notte. Sono indicazioni, non avvisi ufficiali: verifica con l’azienda.')}</p>${[...perG].map(([g, xs]) => `<h3>${esc(data(g))}</h3><ul>${xs.map(x => `<li><strong translate="no">${esc(x.a)}</strong>, ${L(TIPI_NOV[x.t])}: ${x.t === 'c' ? `<ul>${x.l.map(voce).join('')}</ul>${altre(x.n, x.l.length)}` : nomi(x.l) + altre(x.n, x.l.length)}</li>`).join('')}</ul>`).join('')}</details>`;
+}
 async function caricaLinee(cambia) {
+  novita();
   if (!cambia && elenco.length) return vetrina();
   const z = zonaL; if (ELENCHI.has(z)) { elenco = ELENCHI.get(z); sottoFiltri(); return disegnaLinee(); }
   elenco = []; $('lf2').innerHTML = ''; $('lr').innerHTML = attesa();
@@ -548,8 +589,9 @@ async function mostraLinea(n, da, zl = zonaV) {
   const t0 = elenco.find(t => t.nome === n), prove = [...new Set([oggiG(), t0?.g, ...giorni.filter(g => g >= oggiG())])].filter(Boolean); let v = [], g;
   for (g of prove) { v = (await chiedi({ giorno: g, cosa: 'linea', nome: n, zona: da ? zl : '' })).dati || []; if (v.length) break; }
   const t = { ...scomponi(n, t0?.tipo ?? 3), bus: 1 }; if (!v.length) { U.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
-  testata([t]); { const p = v[0].punti; scenari([p[0], p[p.length >> 1], p.at(-1)].map(x => luogoScena(...x))); } let i = 0, c = 0; const ora = g === iso(new Date()) ? adesso() : 0, prossima = () => { c = Math.max(0, v[i].corse.findIndex(x => x[0] >= ora)); }; prossima();
-  U.innerHTML = `<button type="button" id="ind" style="font-weight:700;color:var(--uva);padding:0">${L('Torna indietro')}</button><h2 style="margin-top:6px"><span class="t" style="--ente:${colore(t)};font-size:22px;padding:5px 12px">${esc(linea(t))}</span></h2><p style="margin-top:8px">${esc(dett(t))}. ${L('Orari del {d}', { d: lungo(g) })}</p><p style="margin-top:6px;color:var(--soft)">${L('Tocca una fermata per sceglierla come partenza o destinazione.')}</p><div class="due"><div><label for="lv">${L('Percorso')}</label><select id="lv">${v.map((x, k) => `<option value="${k}">${nome(x.fermate[0])} → ${nome(x.fermate.at(-1))} (${L('Fermate: {n}', { n: x.fermate.length })})</option>`).join('')}</select></div><div><label for="lc">${L('Corsa in partenza alle')}</label><select id="lc"></select></div></div><button type="button" class="azz" id="cart-b">${L('Cartina del percorso')}</button><ol class="ferm" id="lfm" style="--ente:${colore(t)}"></ol>`;
+  testata([t]); { const p = v[0].punti; scenari([p[0], p[p.length >> 1], p.at(-1)].map(x => luogoScena(...x))); } let i = 0, c = 0; const ora = g === iso(oraItalia()) ? adesso() : 0, prossima = () => { c = Math.max(0, v[i].corse.findIndex(x => x[0] >= ora)); }; prossima();
+  const fin = finitoIl(t, /\|z$/.test(n) ? zl : '', g), cam = cambiata(t, /\|z$/.test(n) ? zl : '');
+  U.innerHTML = `<button type="button" id="ind" style="font-weight:700;color:var(--uva);padding:0">${L('Torna indietro')}</button><h2 style="margin-top:6px"><span class="t" style="--ente:${colore(t)};font-size:22px;padding:5px 12px">${esc(linea(t))}</span></h2><p style="margin-top:8px">${esc(dett(t))}. ${L('Orari del {d}', { d: lungo(g) })}</p>${fin ? `<p class="avv2">⚠ ${testoFinito(fin)}</p>` : ''}${cam ? `<p class="avv2">${esc(data(cam.g))}. ${testoCambiata(cam.c)}</p>` : ''}<p style="margin-top:6px;color:var(--soft)">${L('Tocca una fermata per sceglierla come partenza o destinazione.')}</p><div class="due"><div><label for="lv">${L('Percorso')}</label><select id="lv">${v.map((x, k) => `<option value="${k}">${nome(x.fermate[0])} → ${nome(x.fermate.at(-1))} (${L('Fermate: {n}', { n: x.fermate.length })})</option>`).join('')}</select></div><div><label for="lc">${L('Corsa in partenza alle')}</label><select id="lc"></select></div></div><button type="button" class="azz" id="cart-b">${L('Cartina del percorso')}</button><ol class="ferm" id="lfm" style="--ente:${colore(t)}"></ol>`;
   const corse = () => { $('lc').innerHTML = v[i].corse.map((x, k) => `<option value="${k}"${k === c ? ' selected' : ''}>${hm(x[0])}</option>`).join(''); fm(); }, fm = () => { $('lfm').innerHTML = v[i].fermate.map((f, k) => `<li><time>${hm(v[i].corse[c][k])}</time><div><button type="button" class="fs" data-f="${k}" aria-expanded="false">${nome(f)}</button></div></li>`).join(''); };
   corse(); $('lv').onchange = e => { i = +e.target.value; prossima(); corse(); }; $('lc').onchange = e => { c = +e.target.value; fm(); };
   $('cart-b').onclick = () => cartina(n, /\|z$/.test(n) ? zl : '', t, v[i], v[i].corse[c]);
@@ -1113,7 +1155,7 @@ $('s-grandi').addEventListener('change', e => { const l = luoghi.find(x => x[0] 
 $('s-az').addEventListener('click', () => { giroS++; scelta.sq = stDati = null; $('sq').value = ''; $('s-grandi').value = ''; $('sr').innerHTML = `<p class="stato">${L('Scegli una stazione o scrivi il suo nome.')}</p>`; mezziScalo(); });
 async function stazione() {
   const l = scelta.sq, R = $('sr'); if (!l) return; const mia = ++giroS; R.innerHTML = attesa(); mezziScalo();
-  const g = oggiG(), min = g === iso(new Date()) ? adesso() : 0, z = zonaDi(l), x = await chiedi({ giorno: g, cosa: 'stazione', da: l, min, zona: z }); if (mia !== giroS) return;
+  const g = oggiG(), min = g === iso(oraItalia()) ? adesso() : 0, z = zonaDi(l), x = await chiedi({ giorno: g, cosa: 'stazione', da: l, min, zona: z }); if (mia !== giroS) return;
   if (x.errore) { R.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
   stDati = { l, g, ...x.dati, g2: '', partenze2: [], arrivi2: [] };
   // a fine giornata restano pochi treni: si aggiungono i primi di domani
@@ -1132,7 +1174,7 @@ ${v.length ? `<ul class="tb" translate="no">${v.map(riga).join('')}</ul>` : v2.l
 }
 // binario e ritardo dei treni Trenitalia di questa stazione: stesso minuto previsto e, se due treni partono insieme, stessa destinazione
 async function rtStazione(nuovo) {
-  const d = stDati; if (!d || d.g !== iso(new Date())) return; const arr = stTab === 'a', campo = arr ? 'Arrival' : 'Departure', ora = rtMin(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }));
+  const d = stDati; if (!d || d.g !== iso(oraItalia())) return; const arr = stTab === 'a', campo = arr ? 'Arrival' : 'Departure', ora = rtMin(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }));
   const cand = (arr ? d.arrivi : d.partenze).map((t, i) => [t, i]).filter(([t]) => t.nome.startsWith('Trenitalia|') && rtMin(rtQuando(d.g, t.o)) - ora < 100); if (!cand.length || !await rtLeggi(nuovo) || d !== stDati || arr !== (stTab === 'a')) return;
   const qui = rtNome(d.l[0]), M = new Map();
   for (const b of rtBlocchi) { if (!b.includes('StopPointName')) continue; const c = [...b.matchAll(/<(Recorded|Estimated)Call>([\s\S]*?)<\/\1Call>/g)].map(m => m[2]); for (const x of c) if (norm(rtDato(x, 'StopPointName')) === qui) { const k = rtDato(x, 'Aimed' + campo + 'Time').slice(0, 16); if (k) M.set(k, [...(M.get(k) || []), [x, norm(rtDato(arr ? c[0] : c.at(-1), 'StopPointName'))]]); } }
@@ -1154,6 +1196,12 @@ function lingua() {
   document.documentElement.lang = LINGUA; document.documentElement.dir = LINGUA === 'ar' ? 'rtl' : 'ltr';
   for (const [f, x] of fissi) f(L(x)); $('voli').innerHTML = voli(); disegnaScalo(); $('s-grandi').innerHTML = ''; if (!$('as-s').hidden) scheda2('s', true); if (stDati) disegnaStazione(); else $('sr').innerHTML = `<p class="stato">${L('Scegli una stazione o scrivi il suo nome.')}</p>`; mezziPrimi(); svelti(); filtri(); $('compra-i').innerHTML = variano() + compra(Object.keys(COMPRA)); $('taxi-i').innerHTML = `<h3>${L('Chiama un taxi')}</h3><div class="tel">${telefoni([...TEL.castelli, ...TEL.roma])}</div><h3>${L('App consigliate')}</h3><div class="tel ap">${appTaxi()}</div><p>${L('Tra Fiumicino aeroporto e il centro di Roma, dentro le Mura Aureliane, il taxi ha una tariffa fissa: {p}.', { p: euro(55) })}</p>`; pulsanti(); ultima = '';
   if (giorni.length) $('per').textContent = L('Orari disponibili fino al {d}.', { d: lungo(giorni.at(-1)) }) + (AGG?.giorno ? ' ' + L(vivo ? 'Dati aggiornati il {d}: si aggiornano da soli ogni notte.' : 'Dati aggiornati il {d}.', { d: lungo(AGG.giorno) }) : '');
+  infoStato(); if (NOVITA && $('nov').innerHTML) novita();
+}
+// come l'app si tiene aggiornata da sola, e che cosa e' successo stanotte alle fonti (stato.json)
+function infoStato() {
+  const t = Object.keys(STATO?.tenute || {}).length, n = (STATO?.nuove || []).map(x => x.attribuzione || (x.file ? `${x.file} (${x.origine}, ${x.regione})` : `${x.nome} (${x.origine})`));
+  $('per2').textContent = [L('Ogni notte l’app cerca da sola orari nuovi, linee nuove e percorsi cambiati. Se un orario scade, le linee restano con l’ultimo orario noto, e l’app lo segnala.'), t ? L('Stanotte {n} fonti non hanno risposto: per quelle resta la copia dei giorni scorsi.', { n: t }) : '', n.length ? L('Fonti nuove aggiunte da sole: {x}.', { x: n.join('; ') }) : ''].filter(Boolean).join(' ');
 }
 $('lingua').innerHTML = Object.entries(LINGUE).map(([k, v]) => `<option value="${k}" lang="${k}">${v}</option>`).join(''); $('lingua').value = LINGUA;
 $('lingua').addEventListener('change', e => { cambiaLingua(e.target.value); mem.set('lingua', LINGUA); lingua(); const x = document.querySelector('nav [aria-current]').dataset.v; if (!$('l-una').hidden) $('ind')?.click(); if (elenco.length) { sottoFiltri(); disegnaLinee(true); } if (scelta.da && scelta.a) cerca().then(() => { if (x !== 'percorso') apri(x); }); });
@@ -1163,7 +1211,7 @@ const REMOTO = window.ORARI_URL || 'https://sviluppoitaliadigitale.github.io/cas
 async function scegliBase() {
   const locale = await fetch('dati/giorni.json').then(r => r.json()); let base = '';
   try { const r = await fetch(REMOTO + 'dati/giorni.json', { cache: 'no-cache', signal: AbortSignal.timeout(5000) }); if (r.ok) { const g = await r.json(); vivo = Array.isArray(g); if (Array.isArray(g) && g.at(-1) > locale.at(-1)) { base = REMOTO; mem.set('base', base); } } }
-  catch { if (mem.get('base') && !locale.includes(iso(new Date()))) base = mem.get('base'); }
+  catch { if (mem.get('base') && !locale.includes(iso(oraItalia()))) base = mem.get('base'); }
   motore.postMessage({ base, remoto: REMOTO }); return base;
 }
 leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 9e5);
@@ -1175,8 +1223,8 @@ leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 9e5);
     const [l, g] = await Promise.all([leggi('luoghi.json'), leggi('dati/giorni.json')]);
     scioperi = await leggi('scioperi.json').catch(() => null); luoghi = l; luoghi.forEach(x => indice(x, /^Fiumicino( aeroporto)?,/.test(x[0]) ? 'fco aeroporto leonardo da vinci ' + (x[4] ? 'navetta' : '') : x[0].startsWith('Ciampino aeroporto') ? 'cia pastine' : '')); luoghi.push(...luoghiAziende(), ...luoghiNavette(), ...AEROPORTI.slice(2).map(x => { const l = [x[1] + ' aeroporto', 'Centri', x[2], x[3]]; indice(l, x[0].toLowerCase() + ' ' + x[7]); return l; })); giorni = g;
     [ZONE_C, CARB, AGG] = await Promise.all([leggi('dati/zone.json').catch(() => ({})), leggi('carburanti.json').catch(() => null), leggi('dati/aggiornato.json').catch(() => null)]);
-    { const ci = new Set(Object.values(ZONE_C).filter(x => typeof x === 'string')); $('lz').innerHTML = `<option value="">${esc(L('Lazio e linee nazionali'))}</option>` + [...Object.keys(NOMI_ZONE).filter(k => ci.has(k)), ...[...ci].filter(k => k && !NOMI_ZONE[k]).sort()].map(k => `<option value="${k}">${esc(NOMI_ZONE[k] || k)}</option>`).join(''); $('lz').closest('.camp').hidden = ci.size < 1; } leggi('aeroporti.json').then(x => { if (x?.ore) Object.assign(ORE, x.ore); }).catch(() => {}); leggi('rfi.json').then(x => { RFI = x || {}; }).catch(() => {});
-    const d = new Date(), oggi = iso(d); $('g').min = giorni[0]; $('g').max = giorni.at(-1);
+    { const ci = new Set(Object.values(ZONE_C).filter(x => typeof x === 'string')); $('lz').innerHTML = `<option value="">${esc(L('Lazio e linee nazionali'))}</option>` + [...Object.keys(NOMI_ZONE).filter(k => ci.has(k)), ...[...ci].filter(k => k && !NOMI_ZONE[k]).sort()].map(k => `<option value="${k}">${esc(NOMI_ZONE[k] || k)}</option>`).join(''); $('lz').closest('.camp').hidden = ci.size < 1; } leggi('aeroporti.json').then(x => { if (x?.ore) Object.assign(ORE, x.ore); }).catch(() => {}); leggi('rfi.json').then(x => { RFI = x || {}; }).catch(() => {}); leggi('dati/stato.json').then(x => { STATO = x; infoStato(); }).catch(() => {}); leggi('dati/novita.json').then(x => { NOVITA = x; }).catch(() => {});
+    const d = oraItalia(), oggi = iso(d); $('g').min = giorni[0]; $('g').max = giorni.at(-1);
     $('g').value = giorni.includes(oggi) ? oggi : giorni[0]; $('o').value = hm(d.getHours() * 60 + d.getMinutes());
     lingua();
     $('da').value = $('a').value = $('ris').innerHTML = ''; riposo(); // si apre sempre vuota: le ricerche fatte restano solo nei suggerimenti

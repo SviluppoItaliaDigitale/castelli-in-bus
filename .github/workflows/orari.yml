@@ -1,5 +1,7 @@
 # Ogni notte rilegge tutti i dati (orari, navi, luoghi, carburanti, scioperi, bus per gli aeroporti), aggiorna i file dell'app e li mette online con GitHub Pages.
+# Fa tutto da solo: cerca fonti nuove nei cataloghi pubblici, tiene le linee con l'orario finito, trova linee nuove e percorsi cambiati.
 # Parte due volte: la seconda serve solo se la prima non e' riuscita, cosi' i dati si aggiornano almeno una volta al giorno.
+# Gli orari qui sotto sono in ora universale: in Italia le 2:20 e le 6:20 con l'ora solare, le 3:20 e le 7:20 con l'ora legale.
 name: Aggiorna orari
 on:
   schedule:
@@ -61,6 +63,17 @@ jobs:
           path: lavoro/air
           key: air-1-${{ github.run_id }}
           restore-keys: air-1-
+      - name: Memoria fra una notte e l'altra
+        # tenuti: l'ultima copia buona di ogni fonte (se una notte non risponde, le sue linee restano);
+        # stato: i percorsi visti nelle notti prima, per trovare linee nuove e percorsi cambiati
+        if: steps.oggi.outputs.fatto != '1'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            lavoro/tenuti
+            lavoro/stato
+          key: memoria-1-${{ github.run_id }}
+          restore-keys: memoria-1-
       - name: Programmi che servono
         if: steps.oggi.outputs.fatto != '1'
         run: |

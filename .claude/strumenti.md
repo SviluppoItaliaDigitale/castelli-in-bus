@@ -9,7 +9,13 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | Strumento | A cosa serve |
 |---|---|
 | `aggiorna.sh` | Mette in fila tutti i passi dell'aggiornamento notturno; se gli orari non tornano si ferma e resta online la versione di prima |
-| `scarica.py` | Scarica gli orari pubblici (Astral, Roma, Cotral, Trenitalia, Italo, FlixBus, BlaBlaCar Bus, navi, aziende delle altre città, Punto di accesso nazionale) |
+| `scarica.py` | Scarica gli orari pubblici (Astral, Roma, Cotral, Trenitalia, Italo, FlixBus, BlaBlaCar Bus, navi, aziende delle altre città, Punto di accesso nazionale) e tiene l'ultima copia buona di ogni fonte: se una notte una fonte non risponde o il file nuovo non vale ancora, resta quella |
+| `fonti.py` | Dà agli altri script l'elenco delle fonti: `fonti.json` più quelle trovate da `catalogo.py` nella notte |
+| `catalogo.py` | Legge il catalogo del Punto di accesso nazionale e l'elenco italiano di Transitous e aggiunge da solo le fonti nuove (solo aziende che non abbiamo già; da Transitous solo con licenza aperta scritta) |
+| `catalogo_visti.json` | Fonti dei due cataloghi già guardate una per una il 26/12/2026: `catalogo.py` non le aggiunge da solo |
+| `proroga.py` | Quando un orario pubblicato finisce sceglie, per ogni giorno successivo, un giorno di riferimento dello stesso tipo dentro l'ultimo orario: le linee restano e l'app avvisa |
+| `novita.py` | Confronta le linee di stanotte con quelle delle notti prima e trova linee nuove, tornate o senza corse, fermate aggiunte o non più servite |
+| `stato.py` | Riassume per l'app e per la pagina del lavoro su GitHub: orari finiti e tenuti online, fonti rimaste con la copia di prima, fonti nuove, novità |
 | `netex.py` | Converte in GTFS i file NeTEx (profilo italiano, livello 1) del Punto di accesso nazionale: fermate, linee, corse e giorni di servizio |
 | `air_campania.py` | Corregge i giorni di servizio di AIR Campania con i quadri orari PDF dell'azienda (corse scolastiche, vacanze, vigilie) |
 | `calendario_campania.json` | Calendario scolastico della Campania, feste e riduzioni serali di AIR: da aggiornare a mano |
@@ -57,6 +63,6 @@ Sono installati solo nel progetto, con la versione esatta, senza aggiornamento a
 
 | Sito | Per cosa | Come |
 |---|---|---|
-| Punto di accesso nazionale, `www.cciss.it/nap` | Orari NeTEx di Regioni e aziende (elenco in `fonti.json`, voce `nap`) | un file al secondo; si ferma dopo quattro errori di fila |
+| Punto di accesso nazionale, `www.cciss.it/nap` | Orari NeTEx di Regioni e aziende (elenco in `fonti.json`, voce `nap`) | un file al secondo; dopo quattro errori di fila restano le copie tenute; il catalogo si legge una volta per notte (tre richieste) |
 | `aircampania.it/linee-e-orari` | Quadri orari PDF di AIR Campania, per correggere il calendario | la pagina una volta per notte; i PDF una volta sola, uno al secondo |
 

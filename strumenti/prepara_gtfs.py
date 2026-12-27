@@ -5,10 +5,13 @@ Uso: prepara_gtfs.py cartella_con_udr-N.json roma.zip uscita.zip AAAAMMGG AAAAMM
 import csv, io, json, os, re, sys, unicodedata, zipfile, datetime as dt
 udr, roma, out, d1, d2 = sys.argv[1:6]; zona = sys.argv[6] if len(sys.argv) > 6 else ''
 # con una zona (no, ne, ce, su, sa) si prepara il resto d'Italia: treni, bus a lunga percorrenza e navi di tutti, piu' i mezzi locali di quella zona
-FONTI = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonti.json'), encoding='utf8')); ZONE, NOMI = FONTI['zone'], FONTI['nomi']
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fonti; FONTI = fonti.leggi(); ZONE, NOMI = FONTI['zone'], FONTI['nomi']
 archivio = lambda f: (f if f.startswith(('bo_', 'nap_')) or f in FONTI['dirette'] else 'it_' + f) + '.zip'
 # tracciati delle linee per la cartina: quelli pubblicati dalle aziende, alleggeriti (tracciati.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import collections, tracciati; TRC = tracciati.Tracciati()
+# orari finiti: le linee restano con l'ultimo orario noto (proroga.py). SCADUTI dice all'app fino a che giorno ogni azienda ha pubblicato gli orari
+import proroga; SCADUTI = {}
+def finito(chi, ult): SCADUTI[chi] = min(SCADUTI.get(chi, '9999-99-99'), f'{ult[:4]}-{ult[4:6]}-{ult[6:]}')
 if zona:  # niente Roma: al suo posto un archivio vuoto
     roma = out + '.vuoto'
     with zipfile.ZipFile(roma, 'w') as v:
@@ -23,11 +26,16 @@ def pulisci(n):
 stops, routes, trips, times, cal = {}, {}, [], [], []
 import glob
 udrs = [] if zona else sorted(int(re.search(r'udr-(\d+)', f)[1]) for f in glob.glob(udr + '/udr-*.json'))
-for u, pi, x in [(u, f'{u}_{i}', x) for u in udrs for i, x in enumerate(json.load(open(f'{udr}/udr-{u}.json')))]:
+UDR = {u: json.load(open(f'{udr}/udr-{u}.json')) for u in udrs}
+# giorni oltre l'ultimo periodo pubblicato da una UdR: vale un giorno di riferimento dell'ultimo orario
+oltre = {u: proroga.giorni(giorni, min(x['periodo']['dal'] for x in v), max(x['periodo']['al'] for x in v), giorni[0]) for u, v in UDR.items() if v}
+for u, pi, x in [(u, f'{u}_{i}', x) for u in udrs for i, x in enumerate(UDR[u])]:
     A = 'A:' if u == 4 else f'A{u}:'
     p = x['periodo']; att = {}
     for s, v in x['servizi'].items():
-        dd = [d for d in v['date'] if d in S and p['dal'] <= d <= p['al']]
+        dd = [d for d in v['date'] if d in S and p['dal'] <= d <= p['al']]; vd = set(v['date'])
+        in_piu = [d for d, r in oltre.get(u, {}).items() if r in vd and p['dal'] <= r <= p['al']]
+        if in_piu: dd += in_piu; finito(f'Astral|{u}', max(y['periodo']['al'] for y in UDR[u]))
         if dd:
             att[s] = f'A{pi}_{len(att)}'
             cal += [(att[s], d, 1) for d in dd]
@@ -65,21 +73,51 @@ VUOTE = set('srl spa sa sc arl scarl scpa sas snc societa azienda aziende traspo
 def parole(n):  # parole che distinguono un'azienda: «A.t.a.p. - Azienda Trasporti ... Biella E Vercelli» e «ATAP Biella e Vercelli» danno le stesse
     n = unicodedata.normalize('NFD', n.lower().replace('.', '').replace("'", '')).encode('ascii', 'ignore').decode()
     return frozenset(w for w in re.split(r'[^a-z0-9]+', n) if w and w not in VUOTE)
-def altro(f, pre, scegli, nomef, box=LAZIO, italiana=lambda q: True, fuso=None, intero=False, zonale=False, nuove=False, traccia=True):
+def validita(z, nome=''):
+    """Primo e ultimo giorno dell'orario pubblicato in un archivio GTFS aperto (AAAAMMGG); ultimo vuoto se non ha giorni."""
+    L = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig')); nz = z.namelist(); pri, ult = '99999999', ''
+    if 'calendar.txt' in nz:
+        for c in L('calendar.txt'):
+            if any(c[g] == '1' for g in GG): pri = min(pri, c['start_date']); ult = max(ult, c['end_date'])
+    if 'calendar_dates.txt' in nz:
+        for c in L('calendar_dates.txt'):
+            if c['exception_type'] == '1': pri = min(pri, c['date']); ult = max(ult, c['date'])
+    if 'feed_info.txt' in nz and nome.startswith('nap_'):   # nei file convertiti da netex.py il primo giorno vero e' scritto qui
+        for c in L('feed_info.txt'): pri = min(pri, c.get('feed_start_date') or pri)
+    return pri, ult
+def finita(f):
+    """Vero se l'orario di questa fonte e' finito prima del primo giorno che prepariamo: resta online con l'ultimo orario noto, ma dopo le fonti in corso."""
+    try: return validita(zipfile.ZipFile(os.path.join(dove, f)), os.path.basename(f))[1] < giorni[0]
+    except Exception: return False
+def altro(f, pre, scegli, nomef, box=LAZIO, italiana=lambda q: True, fuso=None, intero=False, zonale=False, nuove=False, traccia=True, scarto=None):
     f = os.path.join(dove, f)
     if not os.path.exists(f): print(f, 'manca'); return
-    z = zipfile.ZipFile(f); L = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig')); att = {}; utili = [ieri] + giorni; U = set(utili); agg = 0
-    if fuso:  # orari scritti in un altro fuso: si portano all'ora italiana; se cambia l'ora legale si tengono solo i giorni con lo stesso scarto
+    z = zipfile.ZipFile(f); L = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig')); att = {}; utili = [ieri] + giorni; agg = 0; var = ''
+    # primo e ultimo giorno dell'orario pubblicato; per i giorni che vengono dopo vale un giorno di riferimento (proroga.py)
+    nz = z.namelist(); pri, ult = validita(z, os.path.basename(f))
+    est = proroga.giorni(utili, pri, ult, giorni[0]) if ult else {}
+    da = collections.defaultdict(list)      # giorno letto nell'orario -> giorni della finestra che gli corrispondono
+    for d in utili:
+        if d <= ult: da[d].append(d)
+        elif d in est: da[est[d]].append(d)
+    if fuso:
+        # orari scritti in un altro fuso (FlixBus li scrive in ora universale): si portano all'ora italiana con lo scarto del giorno letto nell'orario,
+        # 60 minuti con l'ora solare e 120 con l'ora legale. Se nei giorni preparati cade il cambio dell'ora la fonte si legge due volte, una per scarto.
         from zoneinfo import ZoneInfo
         sc = lambda d: int((lambda x: x.utcoffset() - x.replace(tzinfo=ZoneInfo(fuso)).utcoffset())(dt.datetime.strptime(d + '12', '%Y%m%d%H').replace(tzinfo=ZoneInfo('Europe/Rome'))).total_seconds() // 60)
-        agg = sc(giorni[0]); utili = [d for d in utili if sc(d) == agg]; U = set(utili)
-    if 'calendar.txt' in z.namelist():
+        scarti = sorted({sc(r) for r in da})
+        if scarto is None and len(scarti) > 1:
+            for k, x in enumerate(scarti): altro(os.path.basename(f), pre, scegli, nomef, box, italiana, fuso, intero, zonale, nuove, traccia and not k, x)
+            return
+        agg = scarti[0] if scarto is None and scarti else scarto or 0; da = {r: dd for r, dd in da.items() if sc(r) == agg}; var = '' if scarto is None else f'~{agg}'
+    prorogati = {d for dd in da.values() for d in dd if d > ult} & S
+    if 'calendar.txt' in nz:
         for c in L('calendar.txt'):
-            for d in utili:
-                if c['start_date'] <= d <= c['end_date'] and c[GG[dt.datetime.strptime(d, '%Y%m%d').weekday()]] == '1': att.setdefault(c['service_id'], set()).add(d)
-    if 'calendar_dates.txt' in z.namelist():
+            for r, dd in da.items():
+                if c['start_date'] <= r <= c['end_date'] and c[GG[dt.datetime.strptime(r, '%Y%m%d').weekday()]] == '1': att.setdefault(c['service_id'], set()).update(dd)
+    if 'calendar_dates.txt' in nz:
         for c in L('calendar_dates.txt'):
-            if c['date'] in U: (set.add if c['exception_type'] == '1' else set.discard)(att.setdefault(c['service_id'], set()), c['date'])
+            if c['date'] in da: (set.update if c['exception_type'] == '1' else set.difference_update)(att.setdefault(c['service_id'], set()), da[c['date']])
     ok = {}
     for q in L('stops.txt'):
         if not q['stop_lat'] or not italiana(q) or q.get('location_type') not in (None, '', '0'): continue
@@ -91,29 +129,31 @@ def altro(f, pre, scegli, nomef, box=LAZIO, italiana=lambda q: True, fuso=None, 
     T = {t['trip_id']: t for t in L('trips.txt') if att.get(t['service_id'])}; seq = {}
     for t in L('stop_times.txt'):
         if t['trip_id'] in T and t['stop_id'] in ok and (t['arrival_time'] or t['departure_time']): seq.setdefault(t['trip_id'], []).append((int(t['stop_sequence']), minuti(t['arrival_time'] or t['departure_time']) + agg, minuti(t['departure_time'] or t['arrival_time']) + agg, pre + ok[t['stop_id']]))
-    usati = {}; n = 0; uso = collections.defaultdict(collections.Counter)
+    usati = {}; n = 0; uso = collections.defaultdict(collections.Counter); tenute = set()
     for i, v in seq.items():
         v.sort(); x = R[T[i]['route_id']]; s = T[i]['service_id']
         if x['ag'] in doppie: continue
         e = scegli(x, T[i], v)
         if len(v) < 2 or not e: continue
-        gg = att[s]; sid = pre + s
+        gg = att[s]; sid = pre + s + var; ti = pre + i + var
         if zonale:  # la stessa corsa pubblicata da due fonti: stessi minuti di partenza e di arrivo, capolinea a meno di 300 metri
             p0, p1 = stops[v[0][3]], stops[v[-1][3]]; q4 = (p0[1], p0[2], p1[1], p1[2]); ora = (v[0][2], v[-1][1])
             gg = {d for d in gg if not any(abs(q4[0] - w[0]) < .003 and abs(q4[1] - w[1]) < .004 and abs(q4[2] - w[2]) < .003 and abs(q4[3] - w[3]) < .004 for w in viste.get((*ora, d), ()))}
             mie.extend(((*ora, d), q4) for d in gg); lette.add(x['ag'])
             if gg != att[s]: sid += '~' + i; tolte += not gg & S
         rid = pre + e; routes[rid] = ('ROMA', e, e, tipo(x['route_type']))
+        if gg & prorogati: tenute.add(e.split('|')[0])
         if gg & S:
             uso[e][T[i].get('shape_id') or ''] += 1
-            trips.append((rid, sid, pre + i)); usati[sid] = gg & S; n += 1; times.extend((pre + i, hms(a), hms(b), q, k) for k, (_, a, b, q) in enumerate(v))
+            trips.append((rid, sid, ti)); usati[sid] = gg & S; n += 1; times.extend((ti, hms(a), hms(b), q, k) for k, (_, a, b, q) in enumerate(v))
         # corse che passano la mezzanotte: le fermate dopo le 24 valgono anche nel giorno dopo
         w = [x for x in v if x[1] >= 1440]; dopo = {domani(d) for d in gg} & S
-        if len(w) > 1 and dopo: trips.append((rid, sid + '+1', pre + i + '+1')); usati[sid + '+1'] = dopo; times.extend((pre + i + '+1', hms(a - 1440), hms(b - 1440), q, k) for k, (_, a, b, q) in enumerate(w))
+        if len(w) > 1 and dopo: trips.append((rid, sid + '+1', ti + '+1')); usati[sid + '+1'] = dopo; times.extend((ti + '+1', hms(a - 1440), hms(b - 1440), q, k) for k, (_, a, b, q) in enumerate(w))
     for k, q4 in mie: viste.setdefault(k, []).append(q4)
     ditte.extend(PA[n] for n in lette if PA[n])
     nt = TRC.da_gtfs(z, uso) if traccia else 0
-    cal.extend((u, d, 1) for u, x in usati.items() for d in x); print(os.path.basename(f), n, 'corse' + (f', {tolte} tolte perche\' gia\' lette' if tolte else '') + (f', {nt} tracciati' if nt else ''))
+    for a in tenute: finito(a, ult)
+    cal.extend((u, d, 1) for u, x in usati.items() for d in x); print(os.path.basename(f), n, 'corse' + (f', {tolte} tolte perche\' gia\' lette' if tolte else '') + (f', {nt} tracciati' if nt else '') + (f', orario pubblicato fino al {ult}: per {len(prorogati)} giorni vale l\'ultimo orario noto' if tenute else ''))
 def cotral(n):
     n = n.split(' # ')[0]; a, _, b = n.partition(' | '); return f'{b} ({minusc(a)})' if b else n
 TIPI = {'FR': 'Frecciarossa', 'FA': 'Frecciargento', 'FB': 'Frecciabianca', 'IC': 'Intercity', 'ICN': 'Intercity Notte', 'EC': 'EuroCity', 'EN': 'EuroNight', 'BUS': 'Autobus sostitutivo'}
@@ -134,8 +174,11 @@ def ditta(n):  # nome dell'azienda come lo scrive la fonte, senza forma societar
 def locale(f):
     return lambda x, t, v: netto(NOMI.get(f) or ditta(x['ag']) or f) + '|' + (netto(x['route_short_name'])[:14] or netto(x['route_long_name'])[:26] or 'Linea') + '|' + (netto(t.get('trip_headsign')) or netto(x['route_long_name']) or stops[v[-1][3]][0])[:60] + '|z'
 etichette = {}
-for k, f in enumerate(ZONE.get(zona, [])):
-    pre = f'Z{zona}{k}:'; etichette[pre] = NOMI.get(f, ''); altro(archivio(f), pre, locale(f), lambda n: minusc(n) if n == n.upper() and len(n) > 4 else n.strip(), ITALIA, intero=True, zonale=True, nuove=f in FONTI['solo_nuove'])
+# prima le fonti con l'orario in corso, poi quelle con l'orario finito: di queste restano solo le aziende che nessuna fonte in corso pubblica.
+# Cosi' un orario scaduto resta online finche' non arriva quello nuovo, anche se l'azienda lo carica in un file diverso, e poi lascia il posto.
+FINITE = {f for f in ZONE.get(zona, []) if finita(archivio(f))}
+for k, f in sorted(enumerate(ZONE.get(zona, [])), key=lambda x: x[1] in FINITE):
+    pre = f'Z{zona}{k}:'; etichette[pre] = NOMI.get(f, ''); altro(archivio(f), pre, locale(f), lambda n: minusc(n) if n == n.upper() and len(n) > 4 else n.strip(), ITALIA, intero=True, zonale=True, nuove=f in FONTI['solo_nuove'] or f in FINITE)
 if zona: json.dump(etichette, open(out + '.etichette.json', 'w'), ensure_ascii=False)
 INGLESE = [('Rome', 'Roma'), ('Naples', 'Napoli'), ('Milan', 'Milano'), ('Florence', 'Firenze'), ('Venice', 'Venezia'), ('Turin', 'Torino'), ('Genoa', 'Genova'), ('Padua', 'Padova'), ('Syracuse', 'Siracusa'), ('Mantua', 'Mantova'), ('Trent', 'Trento'), ('Leghorn', 'Livorno'), ('Bus [Ss]tation', 'autostazione'), ('[Tt]rain [Ss]tation', 'stazione'), ('Central [Ss]tation', 'stazione centrale'), ('Airport', 'aeroporto'), ('Bus [Ss]top', 'fermata'), ('City [Cc]ent(?:er|re)', 'centro')]
 def italiano(n):
@@ -172,6 +215,10 @@ for t in leggi('trips.txt'):
     if t['service_id'] in serv: trips.append(('R:' + t['route_id'], 'R' + t['service_id'], 'R' + t['trip_id'])); ok.add(t['trip_id']); uso[routes['R:' + t['route_id']][1]][t.get('shape_id') or ''] += 1
 print('Roma', TRC.da_gtfs(z, uso), 'tracciati')
 for s in leggi('stops.txt'): stops['R:' + s['stop_id']] = (s['stop_name'].strip(), s['stop_lat'], s['stop_lon'])
+# restano solo le fermate dove passa almeno una corsa nei giorni preparati: una fonte letta ma lasciata da parte (azienda gia' presa da un'altra fonte,
+# orario finito e sostituito) non deve lasciare fermate «morte», da cui l'app proverebbe a partire senza trovare nulla
+usate = {t[3] for t in times}; prima = len(stops); stops = {k: v for k, v in stops.items() if k in usate or k[0] == 'R'}
+print('fermate senza corse tolte:', prima - len(stops))
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as o:
     def scrivi(n, h, righe):
         b = io.StringIO(); w = csv.writer(b); w.writerow(h); w.writerows(righe); o.writestr(n, b.getvalue())
@@ -197,3 +244,5 @@ print('corse per UdR', dict(collections.Counter(t[2].split('_')[0] for t in trip
 print(len(giorni), 'giorni; corse Astral', nA, '; corse Roma', len(ok), '; fermate', len(stops))
 try: print('tracciati: %d linee, %d percorsi' % TRC.scrivi(out + '.tracciati'))
 except Exception as e: print('tracciati non scritti:', e)
+json.dump(SCADUTI, open(out + '.scaduti.json', 'w'), ensure_ascii=False, sort_keys=True)
+if SCADUTI: print('orari finiti, tenuti con l\'ultimo orario noto:', len(SCADUTI), 'aziende')

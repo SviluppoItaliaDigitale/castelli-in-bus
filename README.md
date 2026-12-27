@@ -21,9 +21,11 @@ L'app si apre qui: https://sviluppoitaliadigitale.github.io/castelli-in-bus/
 
 ## Cosa si aggiorna da solo
 
-Il lavoro parte ogni notte, due volte: la seconda serve solo se la prima non è riuscita. Rilegge:
+Il lavoro parte ogni notte, due volte: la seconda serve solo se la prima non è riuscita. GitHub conta in ora universale, quindi in Italia sono le 2:20 e le 6:20 con l'ora solare, le 3:20 e le 7:20 con l'ora legale; il giorno dei dati è sempre quello italiano. Rilegge:
 
 - gli orari di tutta Italia, per i prossimi giorni, compresi i file del Punto di accesso nazionale (vedi sotto)
+- l'elenco stesso delle fonti: se nei cataloghi pubblici compare una fonte nuova la aggiunge da solo (vedi «Si tiene aggiornata da sola»)
+- le novità sui percorsi: linee nuove, linee tornate, linee senza corse, fermate aggiunte o non più servite
 - i tracciati delle linee per la cartina
 - i luoghi che si possono cercare (comuni, scuole, ospedali, luoghi pubblici)
 - i prezzi medi dei carburanti
@@ -45,12 +47,33 @@ bash strumenti/aggiorna.sh
 
 Con `SOLO_LAZIO=1` davanti al comando si saltano i mezzi locali delle altre città e si fa prima. Con `SENZA_SCARICO=1` si riusano i file già scaricati nella cartella `lavoro`.
 
+## Si tiene aggiornata da sola
+
+L'app deve restare utile senza che nessuno la segua ogni giorno. Per questo il lavoro della notte fa quattro cose in più oltre a scaricare gli orari.
+
+- **Le linee non spariscono quando l'orario scade.** Se un'azienda ha pubblicato gli orari fino a un certo giorno e non ha ancora caricato quelli nuovi, `strumenti/proroga.py` sceglie per ogni giorno successivo un giorno di riferimento dentro l'ultimo orario: stesso giorno della settimana (o sabato, o festivo) e, se c'è, stesso periodo (scuola, vacanze, estate). L'app lo dice a chi cerca un viaggio: «Orario pubblicato fino al…: verifica con l'azienda». Due limiti voluti: un orario finito da più di 400 giorni non si tiene, e nemmeno uno pubblicato per meno di 45 giorni e finito da più di tre settimane (linee stagionali, orari provvisori).
+- **Se una fonte non risponde resta la copia di prima.** `strumenti/scarica.py` tiene l'ultima copia buona di ogni fonte nella cartella `lavoro/tenuti`, che GitHub conserva fra una notte e l'altra. La usa se il file non arriva, arriva rotto, oppure se il file nuovo vale solo da un giorno futuro: fino a quel giorno resta l'orario di prima.
+- **Trova da solo le fonti nuove.** `strumenti/catalogo.py` legge ogni notte il catalogo del Punto di accesso nazionale e l'elenco italiano di Transitous. Un file NeTEx di livello 1 mai visto entra nella zona della sua Regione, solo per le aziende che non abbiamo già. Una fonte di Transitous entra solo se ha una licenza aperta scritta (CC BY, CC0, IODL); le altre finiscono nell'elenco «da valutare a mano». I file già guardati uno per uno sono in `strumenti/catalogo_visti.json` e non si aggiungono da soli.
+- **Trova le modifiche ai percorsi.** `strumenti/novita.py` confronta le linee di stanotte con quelle delle notti prima (cartella `lavoro/stato`, conservata anche lei) e scrive `www/dati/novita.json`, che l'app mostra nella scheda Linee. Per non dare falsi allarmi una fermata è «aggiunta» solo se la linea non l'ha mai servita negli ultimi 120 giorni, è «non più servita» dopo 14 notti senza corse, e una linea è «senza corse» dopo 21 notti. Sono confronti fra orari pubblicati, non avvisi ufficiali.
+
+`strumenti/stato.py` riassume tutto in `www/dati/stato.json` e nella pagina del lavoro su GitHub (Actions, «Aggiorna orari», riepilogo): orari finiti e tenuti online, fonti rimaste con la copia di prima, fonti nuove aggiunte o da valutare, novità trovate.
+
+Che cosa non può fare da sola è scritto più sotto, in «Da aggiornare a mano».
+
+## Ora legale e ora solare
+
+- L'app usa sempre il giorno e l'ora italiani, anche se il telefono è impostato su un altro fuso: il passaggio fra ora solare e ora legale lo conosce il sistema (`oraItalia` e `scartoIT` in `www/app.js`).
+- FlixBus scrive gli orari in ora universale: `strumenti/prepara_gtfs.py` li porta all'ora italiana con lo scarto del giorno della corsa, 60 minuti con l'ora solare e 120 con l'ora legale. Se nei giorni preparati cade il cambio dell'ora la fonte si legge due volte, una per scarto.
+- Nella notte del cambio (ultima domenica di marzo e di ottobre) un'ora non esiste o si ripete: per i viaggi fra l'1 e le 4 l'app avvisa che gli orari fra le 2 e le 3 possono non valere.
+- Gli script della notte calcolano il giorno con il fuso `Europe/Rome`; i giorni si contano sul calendario, mai sommando 24 ore.
+
 ## Punto di accesso nazionale
 
 Molte Regioni e aziende caricano i loro orari sul [Punto di accesso nazionale](https://www.cciss.it/nap/mmtis/public/static/multimodal) del Ministero delle Infrastrutture e dei Trasporti, in formato NeTEx. `strumenti/netex.py` li converte e li unisce agli altri: AIR Campania, SITA Sud, Busitalia Campania, Alilauro, TUA Abruzzo, Regione Molise, AMT Genova, Riviera Trasporti, ATC La Spezia, ATVO, APAM Mantova, ATB e Bergamo Trasporti, Lecco Trasporti, STPS Sondrio, Navigazione Laghi e altre aziende di Lombardia, Piemonte e Puglia. L'elenco è in `strumenti/fonti.json`, alla voce `nap`.
 
-- Un file scaduto o vuoto quella notte si salta e il resto va avanti; torna da solo quando viene caricato il file nuovo.
-- Si scarica un file al secondo. Se il sito non risponde per quattro volte di fila, per quella notte le sue fonti si saltano.
+- Un file scaduto resta con il suo ultimo orario, segnalato. Un file vuoto o che non arriva si sostituisce con la copia tenuta dalle notti prima; se non c'è nemmeno quella si salta, e torna da solo quando viene caricato il file nuovo.
+- Nei file della Regione Marche le corse indicano il calendario e non i singoli giorni: `netex.py` unisce i giorni di quel calendario.
+- Si scarica un file al secondo. Se il sito non risponde per quattro volte di fila, per quella notte restano le copie tenute.
 - **AIR Campania**: il file ufficiale lascia attive nelle vacanze le corse scolastiche. `strumenti/air_campania.py` rilegge i quadri orari PDF dell'azienda, riconosce ogni corsa e toglie i giorni in cui non si fa, usando `strumenti/calendario_campania.json`. Le corse che non riconosce restano come nel file ufficiale. I PDF si scaricano una volta sola: dopo, solo quelli nuovi.
 
 ## Cartina delle linee
@@ -75,7 +98,8 @@ L'app non copia i dati del sito di RFI: per ogni stazione apre il tabellone uffi
 - L'elenco degli aeroporti con le pagine ufficiali dei voli, in `www/app.js` (`AEROPORTI`): controllato a mano il 27 dicembre 2026
 - Aziende, uffici ed edifici dentro gli aeroporti, in `www/app.js` (`AZIENDE`, `EDIFICI`, `ZONA`): si aggiunge solo ciò che ha una fonte (adr.it, ENAC, siti delle aziende, OpenStreetMap, Overture Maps) o che conosce chi lavora in aeroporto. I nomi di Google Maps non si copiano, perché le sue condizioni lo vietano: quando un nome non è in elenco l'app apre Google Maps con quel nome
 - Il calendario della Campania, in `strumenti/calendario_campania.json`: una volta l'anno il calendario scolastico della Regione e le feste; a ogni avviso di AIR Campania le riduzioni serali delle vigilie
-- L'elenco delle fonti degli orari locali, in `strumenti/fonti.json`: quando un'azienda smette di pubblicare o ne arriva una nuova
+- L'elenco delle fonti degli orari locali, in `strumenti/fonti.json`: le fonti nuove del catalogo nazionale entrano da sole, ma restano da valutare a mano quelle senza licenza scritta e quelle che il lavoro della notte segnala come «da valutare». Quando una fonte aggiunta da sola è stata guardata, va scritta in `fonti.json` e in `catalogo_visti.json`
+- Le fonti che non hanno un file pubblico (per esempio l'Umbria): finché l'azienda non pubblica orari aperti l'app non può trovarle
 
 ## Fonti e licenze
 
