@@ -11,6 +11,8 @@ archivio = lambda f: (f if f.startswith(('bo_', 'nap_')) or f in FONTI['dirette'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import collections, tracciati; TRC = tracciati.Tracciati()
 # orari finiti: le linee restano con l'ultimo orario noto (proroga.py). SCADUTI dice all'app fino a che giorno ogni azienda ha pubblicato gli orari
 import proroga; SCADUTI = {}
+AVVISI = []
+def avviso(t): print('  ATTENZIONE:', t); AVVISI.append(t)
 def finito(chi, ult): SCADUTI[chi] = min(SCADUTI.get(chi, '9999-99-99'), f'{ult[:4]}-{ult[4:6]}-{ult[6:]}')
 if zona:  # niente Roma: al suo posto un archivio vuoto
     roma = out + '.vuoto'
@@ -127,8 +129,14 @@ def altro(f, pre, scegli, nomef, box=LAZIO, italiana=lambda q: True, fuso=None, 
     PA = {n: parole(n) for n in set(AG.values())}; doppie = {n for n, w in PA.items() if nuove and w and n not in FONTI.get('tieni', ()) and any(w <= x or x <= w for x in ditte)}; mie, lette, tolte = [], set(), 0
     if doppie: print('  gia\' lette da un\'altra fonte:', ', '.join(sorted(doppie)))
     T = {t['trip_id']: t for t in L('trips.txt') if att.get(t['service_id'])}; seq = {}
+    # corse a frequenza (frequencies.txt): l'orario delle fermate e' solo un modello, non una corsa vera. Qui non si sanno ripetere: si lasciano fuori e si avvisa
+    freq = {x['trip_id'] for x in L('frequencies.txt')} if 'frequencies.txt' in nz else set()
+    if freq & set(T): avviso(f"{os.path.basename(f)}: {len(freq & set(T))} corse a frequenza lasciate fuori (frequencies.txt non gestito)")
+    if 'transfers.txt' in nz and any((x.get('transfer_type') or '').strip() == '3' for x in L('transfers.txt')): avviso(f"{os.path.basename(f)}: coincidenze vietate dall'azienda (transfer_type 3) non riportate")
+    # salita o discesa non consentite a una fermata (pickup_type, drop_off_type): arrivano fino al motore, che non fa salire ne' scendere li'
+    sd = lambda x: x if x in ('1', '2', '3') else ''
     for t in L('stop_times.txt'):
-        if t['trip_id'] in T and t['stop_id'] in ok and (t['arrival_time'] or t['departure_time']): seq.setdefault(t['trip_id'], []).append((int(t['stop_sequence']), minuti(t['arrival_time'] or t['departure_time']) + agg, minuti(t['departure_time'] or t['arrival_time']) + agg, pre + ok[t['stop_id']]))
+        if t['trip_id'] in T and t['trip_id'] not in freq and t['stop_id'] in ok and (t['arrival_time'] or t['departure_time']): seq.setdefault(t['trip_id'], []).append((int(t['stop_sequence']), minuti(t['arrival_time'] or t['departure_time']) + agg, minuti(t['departure_time'] or t['arrival_time']) + agg, pre + ok[t['stop_id']], sd((t.get('pickup_type') or '').strip()), sd((t.get('drop_off_type') or '').strip())))
     usati = {}; n = 0; uso = collections.defaultdict(collections.Counter); tenute = set()
     for i, v in seq.items():
         v.sort(); x = R[T[i]['route_id']]; s = T[i]['service_id']
@@ -145,10 +153,10 @@ def altro(f, pre, scegli, nomef, box=LAZIO, italiana=lambda q: True, fuso=None, 
         if gg & prorogati: tenute.add(e.split('|')[0])
         if gg & S:
             uso[e][T[i].get('shape_id') or ''] += 1
-            trips.append((rid, sid, ti)); usati[sid] = gg & S; n += 1; times.extend((ti, hms(a), hms(b), q, k) for k, (_, a, b, q) in enumerate(v))
+            trips.append((rid, sid, ti)); usati[sid] = gg & S; n += 1; times.extend((ti, hms(a), hms(b), q, k, su, giu) for k, (_, a, b, q, su, giu) in enumerate(v))
         # corse che passano la mezzanotte: le fermate dopo le 24 valgono anche nel giorno dopo
         w = [x for x in v if x[1] >= 1440]; dopo = {domani(d) for d in gg} & S
-        if len(w) > 1 and dopo: trips.append((rid, sid + '+1', ti + '+1')); usati[sid + '+1'] = dopo; times.extend((ti + '+1', hms(a - 1440), hms(b - 1440), q, k) for k, (_, a, b, q) in enumerate(w))
+        if len(w) > 1 and dopo: trips.append((rid, sid + '+1', ti + '+1')); usati[sid + '+1'] = dopo; times.extend((ti + '+1', hms(a - 1440), hms(b - 1440), q, k, su, giu) for k, (_, a, b, q, su, giu) in enumerate(w))
     for k, q4 in mie: viste.setdefault(k, []).append(q4)
     ditte.extend(PA[n] for n in lette if PA[n])
     nt = TRC.da_gtfs(z, uso) if traccia else 0
@@ -236,13 +244,17 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as o:
     scrivi('routes.txt', ['route_id','agency_id','route_short_name','route_long_name','route_type'], [(k, *v) for k, v in routes.items()])
     scrivi('trips.txt', ['route_id','service_id','trip_id'], trips); scrivi('calendar_dates.txt', ['service_id','date','exception_type'], cal)
     with o.open('stop_times.txt', 'w', force_zip64=True) as f, io.TextIOWrapper(f, 'utf-8', newline='') as tx:
-        w = csv.writer(tx); w.writerow(['trip_id','arrival_time','departure_time','stop_id','stop_sequence']); w.writerows(times)
-        for t in csv.reader(io.TextIOWrapper(z.open('stop_times.txt'), 'utf-8-sig')):
-            if t[0] in ok: w.writerow(('R' + t[0], t[1], t[2], 'R:' + t[3], t[4]))
+        w = csv.writer(tx); w.writerow(['trip_id','arrival_time','departure_time','stop_id','stop_sequence','pickup_type','drop_off_type']); w.writerows(t if len(t) == 7 else (*t, '', '') for t in times)
+        rr = csv.reader(io.TextIOWrapper(z.open('stop_times.txt'), 'utf-8-sig')); hh = [c.strip() for c in next(rr)]
+        ci = [hh.index(c) for c in ('trip_id', 'arrival_time', 'departure_time', 'stop_id', 'stop_sequence')]; cs = [hh.index(c) if c in hh else -1 for c in ('pickup_type', 'drop_off_type')]
+        sd = lambda t, i: t[i].strip() if 0 <= i < len(t) and t[i].strip() in ('1', '2', '3') else ''
+        for t in rr:
+            if t[ci[0]] in ok: w.writerow(('R' + t[ci[0]], t[ci[1]], t[ci[2]], 'R:' + t[ci[3]], t[ci[4]], sd(t, cs[0]), sd(t, cs[1])))
 import collections
 print('corse per UdR', dict(collections.Counter(t[2].split('_')[0] for t in trips if t[2].startswith('A'))))
 print(len(giorni), 'giorni; corse Astral', nA, '; corse Roma', len(ok), '; fermate', len(stops))
 try: print('tracciati: %d linee, %d percorsi' % TRC.scrivi(out + '.tracciati'))
 except Exception as e: print('tracciati non scritti:', e)
 json.dump(SCADUTI, open(out + '.scaduti.json', 'w'), ensure_ascii=False, sort_keys=True)
+json.dump(AVVISI, open(out + '.avvisi.json', 'w'), ensure_ascii=False)
 if SCADUTI: print('orari finiti, tenuti con l\'ultimo orario noto:', len(SCADUTI), 'aziende')

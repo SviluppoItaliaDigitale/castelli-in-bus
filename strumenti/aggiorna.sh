@@ -19,13 +19,25 @@ python3 strumenti/luoghi.py "$D/unito.zip" "$D/luoghi.json"
 # resto d'Italia, una zona per volta o due insieme; se una non riesce le altre restano e l'app, li', usa solo treni e bus a lunga percorrenza
 mkdir -p "$D/zone/dati"
 zona() {
-  local Z=$1
-  if ( python3 strumenti/prepara_gtfs.py "$D" "$D/roma.zip" "$D/zona-$Z.zip" "$P" "$U" "$Z" \
-    && TZ=Europe/Rome node --max-old-space-size=5000 strumenti/genera_orari.mjs "$D/zona-$Z.zip" "$D/oz-$Z" "$DAL" "$N" \
-    && cp "$D/oz-$Z/f-$DAL.bin" "$D/zone/dati/$Z-fermate.bin" && for F in "$D/oz-$Z"/o-*.bin; do cp "$F" "$D/zone/dati/$Z-$(basename "$F")"; done \
-    && for F in "$D/zona-$Z.zip.tracciati"-*.json; do [ -e "$F" ] && cp "$F" "$D/zone/dati/$Z-tracciati-${F##*-}" || true; done ) > "$D/zona-$Z.log" 2>&1
-  then echo "zona $Z pronta"; else echo "zona $Z saltata"; tail -n 5 "$D/zona-$Z.log" || true; rm -f "$D/zona-$Z.zip" "$D/zone/dati/$Z-"*; fi
+  local Z=$1 K
+  # due tentativi: un errore di passaggio (memoria, rete) non deve lasciare una regione senza mezzi locali per un giorno
+  for K in 1 2; do
+    if ( [ "${PROVA_ZONA_ROTTA:-}" != "$Z" ] && python3 strumenti/prepara_gtfs.py "$D" "$D/roma.zip" "$D/zona-$Z.zip" "$P" "$U" "$Z" \
+      && TZ=Europe/Rome node --max-old-space-size=5000 strumenti/genera_orari.mjs "$D/zona-$Z.zip" "$D/oz-$Z" "$DAL" "$N" \
+      && cp "$D/oz-$Z/f-$DAL.bin" "$D/zone/dati/$Z-fermate.bin" && for F in "$D/oz-$Z"/o-*.bin; do cp "$F" "$D/zone/dati/$Z-$(basename "$F")"; done \
+      && for F in "$D/zona-$Z.zip.tracciati"-*.json; do [ -e "$F" ] && cp "$F" "$D/zone/dati/$Z-tracciati-${F##*-}" || true; done ) > "$D/zona-$Z.log" 2>&1
+    then echo "zona $Z pronta"; return 0; fi
+    echo "zona $Z: tentativo $K non riuscito"; tail -n 5 "$D/zona-$Z.log" || true; rm -rf "$D/zona-$Z.zip" "$D/oz-$Z" "$D/zone/dati/$Z-"*
+  done
+  # nemmeno al secondo tentativo: la zona non sparisce, resta la copia pubblicata la notte prima (tieni_zona.py). Resta segnata fra le saltate,
+  # cosi' il secondo giro della notte ci riprova e il riepilogo lo dice
+  echo "$Z" >> "$D/zone-saltate.txt"
+  # shellcheck disable=SC2086
+  python3 strumenti/tieni_zona.py "$D" "$Z" $GIORNI || echo "zona $Z saltata: li' l'app ha solo treni e linee nazionali"
 }
+rm -f "$D/zone-saltate.txt" "$D/zone-tenute.txt"
+GIORNI=$(python3 -c 'import datetime as d, sys; a = d.date.fromisoformat(sys.argv[1]); print(*[a + d.timedelta(i) for i in range(int(sys.argv[2]))])' "$DAL" "$N")
+# per le prove: PROVA_ZONA_ROTTA=am fa fallire quella zona come se gli orari non si fossero potuti preparare
 if [ -z "${SOLO_LAZIO:-}" ]; then
   read -r -a ZZ < <(python3 strumenti/fonti.py)
   # due alla volta solo se c'e' memoria per farlo (almeno 12 GB), altrimenti una dopo l'altra
@@ -50,5 +62,7 @@ cp "$D/out/f-$DAL.bin" "$D/out/fermate.bin"; rm "$D"/out/f-*.bin
 # tracciati delle linee per la cartina (se mancano l'app unisce le fermate)
 for F in "$D/unito.zip.tracciati"-*.json; do [ -e "$F" ] && cp "$F" "$D/out/tracciati-${F##*-}" || true; done
 rm -rf www/dati; mkdir www/dati; cp "$D"/out/* www/dati/; cp "$D/luoghi.json" www/luoghi.json; cp "$D"/zone/dati/* www/dati/; rm -f www/luoghi-??.json; cp "$D"/zone/luoghi-*.json www/ 2>/dev/null || true
-printf '{"giorno":"%s","ora":"%s"}' "$(TZ=Europe/Rome date +%F)" "$(TZ=Europe/Rome date +%H:%M)" > www/dati/aggiornato.json
+# «mancano»: le zone saltate stanotte. Finche' ce ne sono il secondo giro della notte non si salta (orari.yml) e l'app sa che li' ha solo treni e linee nazionali
+MANCANO=$(python3 -c 'import json,os,sys; f=sys.argv[1]; print(json.dumps(sorted(set(open(f).read().split())) if os.path.exists(f) else []))' "$D/zone-saltate.txt")
+printf '{"giorno":"%s","ora":"%s","mancano":%s}' "$(TZ=Europe/Rome date +%F)" "$(TZ=Europe/Rome date +%H:%M)" "$MANCANO" > www/dati/aggiornato.json
 echo "Orari pronti dal $DAL per $N giorni"

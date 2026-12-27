@@ -49,14 +49,17 @@ Con `SOLO_LAZIO=1` davanti al comando si saltano i mezzi locali delle altre citt
 
 ## Si tiene aggiornata da sola
 
-L'app deve restare utile senza che nessuno la segua ogni giorno. Per questo il lavoro della notte fa quattro cose in più oltre a scaricare gli orari.
+L'app deve restare utile senza che nessuno la segua ogni giorno. Per questo il lavoro della notte fa sette cose in più oltre a scaricare gli orari.
 
 - **Le linee non spariscono quando l'orario scade.** Se un'azienda ha pubblicato gli orari fino a un certo giorno e non ha ancora caricato quelli nuovi, `strumenti/proroga.py` sceglie per ogni giorno successivo un giorno di riferimento dentro l'ultimo orario: stesso giorno della settimana (o sabato, o festivo) e, se c'è, stesso periodo (scuola, vacanze, estate). L'app lo dice a chi cerca un viaggio: «Orario pubblicato fino al…: verifica con l'azienda». Due limiti voluti: un orario finito da più di 400 giorni non si tiene, e nemmeno uno pubblicato per meno di 45 giorni e finito da più di tre settimane (linee stagionali, orari provvisori).
 - **Se una fonte non risponde resta la copia di prima.** `strumenti/scarica.py` tiene l'ultima copia buona di ogni fonte nella cartella `lavoro/tenuti`, che GitHub conserva fra una notte e l'altra. La usa se il file non arriva, arriva rotto, oppure se il file nuovo vale solo da un giorno futuro: fino a quel giorno resta l'orario di prima.
 - **Trova da solo le fonti nuove.** `strumenti/catalogo.py` legge ogni notte il catalogo del Punto di accesso nazionale e l'elenco italiano di Transitous. Un file NeTEx di livello 1 mai visto entra nella zona della sua Regione, solo per le aziende che non abbiamo già. Una fonte di Transitous entra solo se ha una licenza aperta scritta (CC BY, CC0, IODL); le altre finiscono nell'elenco «da valutare a mano». I file già guardati uno per uno sono in `strumenti/catalogo_visti.json` e non si aggiungono da soli.
 - **Trova le modifiche ai percorsi.** `strumenti/novita.py` confronta le linee di stanotte con quelle delle notti prima (cartella `lavoro/stato`, conservata anche lei) e scrive `www/dati/novita.json`, che l'app mostra nella scheda Linee. Per non dare falsi allarmi una fermata è «aggiunta» solo se la linea non l'ha mai servita negli ultimi 120 giorni, è «non più servita» dopo 14 notti senza corse, e una linea è «senza corse» dopo 21 notti. Sono confronti fra orari pubblicati, non avvisi ufficiali.
+- **Non pubblica un file che non convince.** Gli orari cambiano poco da una notte all'altra. `strumenti/guardia.py` confronta ogni fonte appena scaricata con la sua ultima copia buona: se ha perso più di metà delle corse o delle fermate, è vuota o ha le fermate fuori dall'Italia (dall'Europa per treni e bus internazionali), il file non entra negli orari, resta la copia buona e la fonte va «in verifica». Se lo stesso cambio si ripresenta per tre notti di fila è un cambio vero (orario estivo, linee tagliate) e passa da solo; un file vuoto o con le fermate fuori posto non passa mai da solo. Nessuno deve distinguere a occhio i dati buoni da quelli sbagliati.
+- **Una zona che non riesce non sparisce.** Ogni zona d'Italia si prepara per conto suo, con due tentativi. Se non riesce, `strumenti/tieni_zona.py` riprende dal sito la copia pubblicata la notte prima e la zona resta nell'app; il secondo giro della notte ci riprova (il file `dati/aggiornato.json` elenca le zone che mancano).
+- **Rispetta salita e discesa.** Dove un treno o un bus fa solo scendere o solo salire (`pickup_type`, `drop_off_type`, e nei file NeTEx `ForBoarding`, `ForAlighting`), l'app non propone di salirci o di scenderne. Le corse «a frequenza» e le coincidenze vietate fra due fermate, che oggi nessuna fonte usa, verrebbero lasciate fuori e segnalate nel riepilogo.
 
-`strumenti/stato.py` riassume tutto in `www/dati/stato.json` e nella pagina del lavoro su GitHub (Actions, «Aggiorna orari», riepilogo): orari finiti e tenuti online, fonti rimaste con la copia di prima, fonti nuove aggiunte o da valutare, novità trovate.
+`strumenti/stato.py` riassume tutto in `www/dati/stato.json` e nella pagina del lavoro su GitHub (Actions, «Aggiorna orari», riepilogo): orari finiti e tenuti online, fonti rimaste con la copia di prima, fonti in verifica, zone non preparate, fonti nuove aggiunte o da valutare, novità trovate. Scrive anche l'elenco di tutte le fonti degli orari locali con le condizioni d'uso che ciascuna dichiara: https://sviluppoitaliadigitale.github.io/castelli-in-bus/dati/fonti.html.
 
 Una volta alla settimana, il lunedì mattina, un'attività programmata di Claude legge questo riepilogo e sistema ciò che si è rotto negli script (per esempio quando un'azienda cambia indirizzo o formato dei suoi dati). Non tocca l'app. È annotata in `.claude/strumenti.md`.
 
@@ -75,9 +78,12 @@ L'app Android è la stessa pagina web, messa dentro Capacitor (cartella `android
 
 - Le funzioni nuove arrivano con una versione nuova dell'app. L'app non apre mai il sito al posto della propria copia: l'opzione `server.url` di Capacitor non è fatta per le app pubblicate.
 - `www/versione.json` dice all'app se ne esiste una più nuova. `n` è il numero della versione pubblicata, `store` l'indirizzo della scheda su Google Play. L'app confronta il proprio numero con quello online: se è più basso mostra «È disponibile una versione più nuova dell’app». Finché `store` è vuoto non mostra nulla. A ogni versione pubblicata si aumenta `n`.
+- Gli orari arrivano dalla copia online quando è più recente di quella dentro l'app: si confrontano giorno e ora di `dati/aggiornato.json`, così arriva anche una correzione fatta nello stesso giorno. Fermate e orari si usano solo se vengono dalla stessa pubblicazione; se non è così l'app li riscarica, e senza rete dice che non riesce a leggere gli orari invece di mostrare fermate sbagliate.
+- Uno scarico non resta appeso e non viene buttato via perché è lento: l'app aspetta qualche secondo che il sito cominci a rispondere (8 se ha già una copia sul telefono, 25 se non ce l'ha), poi lascia finire anche con poco campo, e rinuncia solo se per 40 secondi non arriva più nulla. In quel caso usa la copia che ha già, se c'è.
+- Se sul telefono non ci sono gli orari di oggi (app senza rete da giorni) lo dice in cima. Se resta aperta e cambia giorno, quando torna in primo piano si ricarica.
 - Il tasto indietro di Android chiude la cartina o la pagina aperta, poi torna alla prima scheda, poi esce.
 - Se la pagina non riesce a partire, per esempio su un telefono con «Android System WebView» troppo vecchio, in alto compare un avviso che dice che cosa aggiornare.
-- I dati salvati dall'app restano fuori dal backup di Android (`allowBackup="false"`).
+- I dati salvati dall'app restano fuori dal backup di Android (`allowBackup="false"`). Registro e ispezione della pagina sono spenti (`android/capacitor.config.json`).
 
 ## Punto di accesso nazionale
 
@@ -137,7 +143,16 @@ L'app non copia i dati del sito di RFI: per ogni stazione apre il tabellone uffi
 
 Informativa completa, in italiano e in inglese: https://sviluppoitaliadigitale.github.io/castelli-in-bus/privacy.html (file `www/privacy.html`).
 
-Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate a nessuno. Orari, meteo, binari e ritardi si scaricano come file uguali per tutti. Solo se chiedi la strada in auto, partenza e arrivo vanno al servizio di OpenStreetMap. Ultime ricerche, Casa, Lavoro e carburante restano sul dispositivo e si azzerano dalla scheda Info.
+Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate a nessuno. Orari, meteo, binari e ritardi si scaricano come file uguali per tutti. Solo se chiedi la strada in auto, partenza e arrivo vanno al servizio di OpenStreetMap. Ultime ricerche, Casa, Lavoro, carburante, lingua e orari scaricati restano sul dispositivo e si cancellano tutti dalla scheda Info. Se tocchi «Io sono qui» la cartina scarica da OpenStreetMap le immagini della zona in cui ti trovi; se apri il navigatore o Google Maps, i luoghi passano a Google.
+
+## Sicurezza
+
+- L'app non ha account, password, pagamenti né server propri: non c'è nulla da rubare su un server. Quello che salva resta sul dispositivo e si cancella dalla scheda Info.
+- Gira solo il codice dell'app: una regola del browser (CSP, in `www/index.html`) blocca script scritti nella pagina o presi da altri siti e permette la rete solo verso i servizi elencati in «Fonti e licenze».
+- Tutto ciò che arriva da fuori (nomi di fermate e linee, scioperi, ritardi, novità) viene mostrato solo come testo. Una prova di attacco, con dati manomessi apposta, lo controlla su tutte le schede.
+- Gli orari arrivano solo da fonti ufficiali o da cataloghi pubblici, su collegamento protetto. Ogni notte un guardiano (`strumenti/guardia.py`) confronta ogni fonte con la notte prima: se ha perso più di metà delle corse o delle fermate, è vuota o ha le fermate fuori posto, non viene pubblicata, resta l'ultima copia buona e la fonte va «in verifica» (si vede nel riepilogo della notte e in `dati/stato.json`).
+- Il lavoro notturno su GitHub ha permessi minimi, azioni fissate alla versione esatta e nessun segreto.
+- Segnalazioni di sicurezza: dalle Issue del repository, senza pubblicare dettagli che permettano di ripetere il problema.
 
 ## Responsabilità
 

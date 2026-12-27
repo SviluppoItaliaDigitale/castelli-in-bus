@@ -4,7 +4,8 @@ di altre città che l'app conosce, e aggiorna www/scioperi.json. Gli scioperi di
 che usano quell'azienda; quelli solo di Roma e del Lazio («lazio») solo nei percorsi che passano dal Lazio. Uso: scioperi.py www/scioperi.json (se il sito non risponde resta il file di prima)"""
 import datetime as dt, html, json, re, sys, urllib.request
 F = sys.argv[1]; vecchi = json.load(open(F, encoding='utf8')); righe = []
-pul = lambda x: re.sub(r'\s+', ' ', html.unescape(re.sub('<[^>]+>', ' ', x))).strip(); iso = lambda d: '-'.join(reversed(d.split('/')))
+# testo semplice: via i tag, poi le entita' (&lt; diventa <), poi di nuovo i tag e ogni parentesi angolare rimasta: nel file non entra mai HTML
+pul = lambda x: re.sub(r'\s+', ' ', re.sub(r'[<>]', ' ', re.sub('<[^>]+>', ' ', html.unescape(re.sub('<[^>]+>', ' ', x))))).strip(); iso = lambda d: '-'.join(reversed(d.split('/')))
 try:
     for p in range(1, 12):
         s = urllib.request.urlopen(urllib.request.Request(f'https://scioperi.mit.gov.it/scioperi?page={p}', headers={'User-Agent': 'italia-mobilita'}), timeout=60).read().decode('utf8')

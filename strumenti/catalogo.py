@@ -14,6 +14,8 @@ TRANSITOUS = 'https://raw.githubusercontent.com/public-transport/transitous/main
 REGIONI = {'piemonte': 'no', 'liguria': 'no', 'valle': 'no', 'aosta': 'no', 'lombardia': 'lo', 'veneto': 'ne', 'trentino': 'ne', 'bolzano': 'ne', 'trento': 'ne', 'friuli': 'fv',
            'emilia': 'er', 'toscana': 'ce', 'umbria': 'ce', 'marche': 'ce', 'campania': 'su', 'puglia': 'su', 'basilicata': 'su', 'calabria': 'su', 'sicilia': 'si', 'sardegna': 'sa', 'abruzzo': 'am', 'molise': 'am'}
 APERTE = {'CC-BY-4.0', 'CC-BY-3.0', 'CC0-1.0', 'IODL-2.0'}     # licenze che chiedono al massimo di citare la fonte
+# condizioni d'uso che il catalogo nazionale dichiara per ogni file (attributo «licence»): entrano da sole solo le fonti che non chiedono licenza ne' contratto
+LIBERE_NAP = {'no_licence_no_contract'}
 MASSIMO = 30                                                    # fonti aggiunte da sole in una notte, al massimo
 
 def zona_di(testo):
@@ -33,7 +35,8 @@ def file_l1(nap):
         v = {t['name']: t.get('value') for t in a.get('attributes') or []}
         if ((v.get('netexLevel') or {}).get('value') or '') != 'LEVEL1': continue
         r = v.get('checkedResource') or v.get('resource') or {}
-        if r.get('fileName'): out.append(dict(id=a['objectId'], file=r['fileName'], regione=ds.get(a.get('parentId'), ''), caricato=(r.get('uploadDate') or '')[:10]))
+        lic = v.get('licence') or {}
+        if r.get('fileName'): out.append(dict(id=a['objectId'], file=r['fileName'], regione=ds.get(a.get('parentId'), ''), caricato=(r.get('uploadDate') or '')[:10], condizioni=lic.get('value') or '', condizioni_testo=((lic.get('translations') or {}).get('it') or lic.get('value') or '')))
     return out
 
 def confronta(F, visti, l1, transitous):
@@ -49,8 +52,8 @@ def confronta(F, visti, l1, transitous):
         for x in sorted(l1, key=lambda x: x['id']):
             if x['file'] in visti['nap'] or x['id'] in usati: continue
             z = zona_di(x['regione']); nome = 'nap_auto_' + re.sub(r'[^A-Za-z0-9]+', '_', re.sub(r'(_L1)?\.xml(\.gz)?$', '', x['file'])).strip('_')
-            voce = dict(nome=nome, origine='Punto di accesso nazionale', file=x['file'], regione=x['regione'], zona=z, caricato=x['caricato'])
-            if z is None or len(A['nuove']) >= MASSIMO: A['da_valutare'].append(voce); continue
+            voce = dict(nome=nome, origine='Punto di accesso nazionale', file=x['file'], regione=x['regione'], zona=z, caricato=x['caricato'], licenza=x.get('condizioni_testo', ''))
+            if z is None or x.get('condizioni', 'no_licence_no_contract') not in LIBERE_NAP or len(A['nuove']) >= MASSIMO: A['da_valutare'].append(voce); continue
             A['zone'].setdefault(z, []).append(nome); A['solo_nuove'].append(nome); A['nap'][nome] = x['id']; A['nuove'].append(voce)
     if transitous is not None:
         gia = set(visti['transitous']) | {f for v in F['zone'].values() for f in v}
@@ -73,6 +76,9 @@ if __name__ == '__main__':
     try: tr = json.loads(urllib.request.urlopen(urllib.request.Request(TRANSITOUS, headers=UA), timeout=60).read())['sources']; print('Transitous:', len(tr), 'fonti italiane in elenco')
     except Exception as e: tr = None; print('elenco di Transitous non letto:', str(e)[:160])
     A = confronta(F, visti, l1, tr); A['giorno'] = time.strftime('%Y-%m-%d')
+    # condizioni dichiarate da chi pubblica, fonte per fonte: servono all'elenco pubblico delle fonti (stato.py)
+    cond = dict(nap={str(x['id']): [x.get('condizioni_testo', ''), x['regione'], x['file']] for x in l1 or []}, transitous={s['name']: [(s.get('license') or {}).get('spdx-identifier') or '', (s.get('license') or {}).get('attribution-text') or ''] for s in tr or [] if s.get('name')})
+    if l1 is not None or tr is not None: json.dump(cond, open(os.path.join(D, 'condizioni.json'), 'w', encoding='utf8'), ensure_ascii=False)
     json.dump(A, open(os.path.join(D, 'fonti-auto.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     for x in A['numeri']: print('  numero cambiato nel catalogo:', x, '->', A['nap'][x])
     for x in A['nuove']: print('  fonte nuova aggiunta da sola:', x['nome'], '|', x['origine'], '|', x['regione'], '| zona', x['zona'])

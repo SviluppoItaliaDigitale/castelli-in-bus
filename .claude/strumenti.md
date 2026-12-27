@@ -10,12 +10,14 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 |---|---|
 | `aggiorna.sh` | Mette in fila tutti i passi dell'aggiornamento notturno; se gli orari non tornano si ferma e resta online la versione di prima |
 | `scarica.py` | Scarica gli orari pubblici (Astral, Roma, Cotral, Trenitalia, Italo, FlixBus, BlaBlaCar Bus, navi, aziende delle altre città, Punto di accesso nazionale) e tiene l'ultima copia buona di ogni fonte: se una notte una fonte non risponde o il file nuovo non vale ancora, resta quella |
+| `guardia.py` | Il guardiano delle fonti: ferma i file che da una notte all'altra hanno perso più di metà delle corse o delle fermate, quelli vuoti e quelli con le fermate fuori posto; resta la copia buona e la fonte va «in verifica». Un cambio che si ripete uguale per tre notti è vero e passa da solo; i file vuoti o fuori posto no. Si prova con `guardia.py --autotest` |
+| `tieni_zona.py` | Se una zona non si riesce a preparare nemmeno al secondo tentativo, riprende dal sito la copia pubblicata la notte prima: la zona non sparisce dall'app |
 | `fonti.py` | Dà agli altri script l'elenco delle fonti: `fonti.json` più quelle trovate da `catalogo.py` nella notte |
 | `catalogo.py` | Legge il catalogo del Punto di accesso nazionale e l'elenco italiano di Transitous e aggiunge da solo le fonti nuove (solo aziende che non abbiamo già; da Transitous solo con licenza aperta scritta) |
 | `catalogo_visti.json` | Fonti dei due cataloghi già guardate una per una il 26/12/2026: `catalogo.py` non le aggiunge da solo |
 | `proroga.py` | Quando un orario pubblicato finisce sceglie, per ogni giorno successivo, un giorno di riferimento dello stesso tipo dentro l'ultimo orario: le linee restano e l'app avvisa |
 | `novita.py` | Confronta le linee di stanotte con quelle delle notti prima e trova linee nuove, tornate o senza corse, fermate aggiunte o non più servite |
-| `stato.py` | Riassume per l'app e per la pagina del lavoro su GitHub: orari finiti e tenuti online, fonti rimaste con la copia di prima, fonti nuove, novità |
+| `stato.py` | Riassume per l'app e per la pagina del lavoro su GitHub: orari finiti e tenuti online, fonti rimaste con la copia di prima, fonti in verifica, fonti nuove, zone non preparate, novità, cose che gli script non sanno trattare. Scrive anche l'elenco pubblico delle fonti con le condizioni d'uso dichiarate (`dati/fonti.json` e `dati/fonti.html`) |
 | `netex.py` | Converte in GTFS i file NeTEx (profilo italiano, livello 1) del Punto di accesso nazionale: fermate, linee, corse e giorni di servizio |
 | `air_campania.py` | Corregge i giorni di servizio di AIR Campania con i quadri orari PDF dell'azienda (corse scolastiche, vacanze, vigilie) |
 | `calendario_campania.json` | Calendario scolastico della Campania, feste e riduzioni serali di AIR: da aggiornare a mano |
@@ -31,6 +33,17 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | `carburanti.py` | Legge i prezzi medi dei carburanti dal Ministero delle Imprese e del Made in Italy |
 | `aeroporti.py` | Rilegge le partenze dei bus per Roma dai siti di Rome Airport Bus e SIT Bus Shuttle |
 | `scioperi.py` | Legge gli scioperi dal sito del Ministero dei Trasporti |
+
+## Sicurezza
+
+| Cosa | Dove | A cosa serve |
+|---|---|---|
+| Regola di sicurezza del browser (CSP) | `www/index.html`, prima riga dell'intestazione | Gira solo il codice dell'app: niente script scritti nella pagina o presi da altri siti; la rete è permessa solo verso i servizi elencati nel registro. Nell'artefatto dentro Claude la riga si toglie, perché lì la regola la mette Claude |
+| Dati sempre come testo | `www/app.js` | Nomi di fermate e linee, scioperi, ritardi, novità e ogni altro testo che arriva da fuori passano da `esc()`; i numeri passano da funzioni che li rendono numeri; date, sigle di zona, orari e prezzi valgono solo se sono fatti come devono |
+| Prova di attacco | fuori dal repository (prove di Claude) | Dà all'app dati manomessi apposta, con codice dentro, in tre giri (testi, file di struttura, numeri diventati testo) e controlla che nulla venga eseguito o entri nella pagina. Da ripetere a ogni modifica che mostra dati nuovi |
+| Guardiano delle fonti | `strumenti/guardia.py` | Vedi sopra: un file strano non arriva nell'app |
+| Lavoro notturno | `.github/workflows/orari.yml` | Permessi minimi, azioni fissate allo SHA, `npm ci --ignore-scripts`, pacchetti pip con la versione esatta, nessun segreto |
+| App Android | `android/` | Niente backup dei dati, niente traffico in chiaro, ispezione e registro spenti; chiave di firma fuori dal repository |
 
 ## Presi da fuori
 

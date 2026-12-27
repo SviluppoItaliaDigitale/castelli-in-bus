@@ -2,6 +2,10 @@
   "appId": "it.alessandrocuollo.italiamobilita",
   "appName": "Italia mobilità",
   "webDir": "www",
-  "loggingBehavior": "debug",
-  "appendUserAgent": "ItaliaMobilita/1.0 (app gratuita; github.com/SviluppoItaliaDigitale/castelli-in-bus)"
+  "loggingBehavior": "none",
+  "appendUserAgent": "ItaliaMobilita/1.0 (app gratuita; github.com/SviluppoItaliaDigitale/castelli-in-bus)",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
 }

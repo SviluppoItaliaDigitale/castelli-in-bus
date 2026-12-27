@@ -200,7 +200,7 @@ def converti(percorso, uscita, azienda='', avanti=16, oggi=None):
             if not pt or not (a or d): continue
             n, p = dove(pt[0])
             if not p or not (35 < p[0] < 48 and 6 < p[1] < 19): continue
-            try: seq.append((pt[1], ore(a, oa), ore(d, od), pt[0]))
+            try: seq.append((pt[1], ore(a, oa), ore(d, od), pt[0], '' if pt[2] else '1', '' if pt[3] else '1'))      # ForBoarding e ForAlighting: salita e discesa non consentite
             except Exception: salt['orari_non_validi'] += 1; seq = []; break
         seq.sort()
         if len(seq) < 2: salt['senza_fermate'] += 1; continue
@@ -210,18 +210,18 @@ def converti(percorso, uscita, azienda='', avanti=16, oggi=None):
         corta = ln[1] or sigla_air(cnome) or (sigle[linea].most_common(1)[0][0] if sigle.get(linea) else '')
         rid = (linea or 'L') + ('|' + corta if corta and not ln[1] else '')
         routes[rid] = (A['aziende'].get(ln[3] or oper, '') or azienda, corta, ln[0], TIPI.get((ln[2] or 'bus').lower(), 3))
-        for _, _, _, f in seq:
+        for _, _, _, f, _, _ in seq:
             if f not in stops:
                 n, p = dove(f); n = re.sub(r'\s+', ' ', n).strip() or 'Fermata'
                 paese = P.vicino(p[0], p[1])
                 if paese and norm(paese) not in norm(n): n = f'{n} ({paese})'
                 stops[f] = (n, round(p[0], 6), round(p[1], 6))
         meta = A['mete'].get(A['percorsi'].get(perc, ('', '', ''))[2], '') or stops[seq[-1][3]][0]
-        uguale = (rid, tuple((a, d, f) for _, a, d, f in seq))
+        uguale = (rid, tuple((a, d, f, su, giu) for _, a, d, f, su, giu in seq))
         if uguale in viste: nuove = date - viste[uguale][1]; salt['doppie'] += not nuove; viste[uguale][1].update(date); continue
         viste[uguale] = [len(trips), set(date)]
         trips.append([rid, None, cid, meta])
-        times.extend((cid, a, d, f, i) for i, (_, a, d, f) in enumerate(seq))
+        times.extend((cid, a, d, f, i, su, giu) for i, (_, a, d, f, su, giu) in enumerate(seq))
     for i, date in viste.values(): trips[i][1] = servizi.setdefault(tuple(sorted(date)), f'S{len(servizi)}')
     if not trips: raise SystemExit(f'{os.path.basename(percorso)}: nessuna corsa utilizzabile ({salt}); validita\' del file {A["valido"]}')
     hms = lambda m: f'{m // 60:02d}:{m % 60:02d}:00'
@@ -233,7 +233,7 @@ def converti(percorso, uscita, azienda='', avanti=16, oggi=None):
         scrivi('stops.txt', ['stop_id', 'stop_name', 'stop_lat', 'stop_lon'], [(k.replace(':', '_'), *v) for k, v in stops.items()])
         scrivi('routes.txt', ['route_id', 'agency_id', 'route_short_name', 'route_long_name', 'route_type'], [(k.replace(':', '_'), v[0] or 'A', v[1], v[2], v[3]) for k, v in routes.items()])
         scrivi('trips.txt', ['route_id', 'service_id', 'trip_id', 'trip_headsign'], [(r.replace(':', '_'), s, t.replace(':', '_'), m) for r, s, t, m in trips])
-        scrivi('stop_times.txt', ['trip_id', 'arrival_time', 'departure_time', 'stop_id', 'stop_sequence'], [(t.replace(':', '_'), hms(a), hms(d), f.replace(':', '_'), i) for t, a, d, f, i in times])
+        scrivi('stop_times.txt', ['trip_id', 'arrival_time', 'departure_time', 'stop_id', 'stop_sequence', 'pickup_type', 'drop_off_type'], [(t.replace(':', '_'), hms(a), hms(d), f.replace(':', '_'), i, su, giu) for t, a, d, f, i, su, giu in times])
         scrivi('calendar_dates.txt', ['service_id', 'date', 'exception_type'], [(s, d.strftime('%Y%m%d'), 1) for k, s in servizi.items() for d in k])
         # primo e ultimo giorno con corse nel file intero (non solo nei giorni scritti qui): prepara_gtfs.py li usa per capire se l'orario e' scaduto
         scrivi('feed_info.txt', ['feed_publisher_name', 'feed_publisher_url', 'feed_lang', 'feed_start_date', 'feed_end_date'], [(azienda or 'Punto di accesso nazionale', 'https://www.cciss.it/nap/', 'it', primo.strftime('%Y%m%d'), ultimo.strftime('%Y%m%d'))])

@@ -2,7 +2,8 @@
 """Scarica gli orari pubblici: UdR Astral (pagine ufficiali), Roma Servizi per la Mobilita', Cotral e Trenitalia (BusOne via Transitous) e,
 per il resto d'Italia, le fonti elencate in fonti.json (Transitous, BusOne, siti delle aziende, Punto di accesso nazionale) piu' quelle trovate da catalogo.py.
 Di ogni fonte tiene l'ultima copia buona (cartella tenuti): se una notte una fonte non risponde, arriva rotta o il file nuovo non vale ancora,
-resta quella, e le sue linee non spariscono. Uso: scarica.py cartella"""
+resta quella, e le sue linee non spariscono. Lo stesso succede se il file nuovo non convince il guardiano (guardia.py): corse o fermate
+piu' che dimezzate da una notte all'altra, fermate fuori posto, file vuoto. Uso: scarica.py cartella"""
 import csv, io, json, os, re, shutil, sys, time, urllib.request, zipfile
 os.environ.setdefault('TZ', 'Europe/Rome'); time.tzset()
 D = sys.argv[1]; os.makedirs(D, exist_ok=True); UA = {'User-Agent': 'italia-mobilita (aggiornamento orari, uso non commerciale; github.com/SviluppoItaliaDigitale/castelli-in-bus)'}
@@ -41,11 +42,16 @@ def validita(f):
             for c in L('feed_info.txt'): pri = min(pri, c.get('feed_start_date') or pri); ult = max(ult, c.get('feed_end_date') or ult)
         return (pri, ult) if ult else None
     except Exception: return None
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import guardia
+GUARDIANO = guardia.Guardiano(f'{D}/stato', OGGI)
 def chiudi(x, motivo='', est='.zip'):
     """Dopo lo scarico della fonte x sceglie fra il file di stanotte e la copia tenuta. Vero se alla fine un file c'e'."""
     nuovo, tenuto = f'{D}/{x}{est}', f'{TEN}/{x}{est}'; VISTE.add(x + est); perche = ''
     leggi = validita if est == '.zip' else (lambda f: ('', '99999999'))
     vn = leggi(nuovo) if os.path.exists(nuovo) else None; vt = leggi(tenuto) if os.path.exists(tenuto) else None
+    if vn and est == '.zip' and not (os.path.exists(tenuto) and os.path.samefile(nuovo, tenuto)):   # il guardiano guarda solo i file arrivati stanotte
+        dubbio = GUARDIANO.giudica(x, nuovo, tenuto if vt else None)
+        if dubbio: motivo = dubbio; vn = None; print(x, 'file di stanotte non pubblicato:', dubbio)
     if vt:
         if not vn: perche = motivo or 'stanotte non e\' arrivata'
         elif vn[0] > OGGI and vt[0] <= OGGI: perche = f'il file nuovo vale dal {vn[0][6:]}/{vn[0][4:6]}/{vn[0][:4]}'
@@ -147,4 +153,8 @@ except Exception as e: print('Laziomar non disponibile:', e)
 for f in os.listdir(TEN):
     if f not in VISTE and not os.environ.get('SOLO_LAZIO') and not SOLO: os.remove(os.path.join(TEN, f))
 json.dump(TENUTE, open(f'{D}/tenute.json', 'w', encoding='utf8'), ensure_ascii=False, sort_keys=True)
+# il guardiano: le fonti in verifica stanotte (per stato.json) e il suo quaderno fra una notte e l'altra
+VERIFICA = GUARDIANO.salva(tutte=not os.environ.get('SOLO_LAZIO') and not SOLO)
+json.dump(VERIFICA, open(f'{D}/in-verifica.json', 'w', encoding='utf8'), ensure_ascii=False, sort_keys=True)
+if VERIFICA: print('Fonti in verifica (cambio troppo grande o file non valido: resta la copia buona):', len(VERIFICA))
 if TENUTE: print('Fonti rimaste con la copia tenuta:', len(TENUTE))

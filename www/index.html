@@ -2,6 +2,8 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
+<!-- Regola di sicurezza del browser: gira solo il codice dell'app (niente script scritti nella pagina o presi da altri siti) e la rete e' permessa solo verso i servizi elencati. Dentro Claude questa riga si toglie: li' la regola la mette Claude -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self' data:; connect-src 'self' https://sviluppoitaliadigitale.github.io https://api.open-meteo.com https://routing.openstreetmap.de https://proxy.busone.app; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Italia mobilità</title>
 <meta name="claude:search" content="App di viaggio per auto, autobus, treni, metro e navi: tutto il Lazio, i treni e i bus a lunga percorrenza di tutta Italia e i mezzi locali di molte città. Tutti gli aeroporti italiani con i voli sui siti ufficiali e le stazioni con i treni in partenza e in arrivo, binario e ritardo. Consiglia il percorso con i cambi, mostra le linee vicine con le prossime partenze, tutte le fermate di ogni linea e gli avvisi di sciopero. I mezzi disegnati in alto cambiano secondo il percorso. Pianificatore di viaggio, orari, travel planner.">
@@ -23,7 +25,7 @@ button{cursor:pointer;min-height:44px;border:0;background:none}
 </head>
 <body>
 <div id="nonparte" hidden translate="no" style="margin:16px;padding:14px 16px;border:2px solid #b3261e;border-radius:12px;font:600 16px/1.45 system-ui,sans-serif;color:#24121a;background:#fff3f1">L’app non è riuscita a partire su questo dispositivo. Aggiorna «Android System WebView» e «Chrome» dal Play Store (oppure il browser) e riapri l’app.<br><span lang="en" style="font-weight:400">The app could not start on this device. Update “Android System WebView” and “Chrome” from the Play Store (or your browser), then reopen the app.</span></div>
-<script>addEventListener('load', function () { if (!window.__partita) document.getElementById('nonparte').hidden = false; });</script>
+<script src="avvio.js"></script>
 <style>
 header{background:var(--vino);color:#fff;padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px))}
 header .w{padding-top:18px}
@@ -115,6 +117,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 <main>
 <section id="v-percorso">
 <div class="w" id="nuova" aria-live="polite"></div>
+<div class="w" id="fermi" aria-live="polite" translate="no"></div>
 <form class="w" id="f" autocomplete="off">
 <div class="dv">
 <div class="c"><label for="da">Partenza</label><input type="text" id="da" role="combobox" aria-expanded="false" aria-controls="s-da" placeholder="Paese, fermata o stazione"><ul class="sug" id="s-da" role="listbox" hidden></ul></div>
@@ -139,7 +142,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 .or b{font-size:30px;line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums}
 .or span{color:var(--soft)}
 .ln{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:9px 0 4px}
-.t{border-radius:6px;padding:3px 9px;font-weight:700;font-size:15px;background:linear-gradient(105deg,var(--ente,#7a1535) 68%,var(--ente2,var(--ente,#7a1535)) 68%);color:var(--testo,#fff)}
+.t{border-radius:6px;padding:3px 9px;font-weight:700;font-size:15px;background:linear-gradient(105deg,var(--ente,#7a1535) 68%,var(--ente2,var(--ente,#7a1535)) 68%);color:var(--testo,#fff);max-width:100%;overflow-wrap:anywhere}
 .pi{color:var(--soft);font-size:15px}
 .p details summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;color:var(--uva)}
 .fasi{list-style:none;margin:4px 0 0;padding:0}
@@ -259,13 +262,14 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 <p id="per2" translate="no" style="margin-top:8px"></p>
 <h2 style="margin-top:28px">Fonti e licenze</h2>
 <ul translate="no"><li>Astral UdR <a href="https://udr2.astralspa.it/">2</a>, <a href="https://udr3.astralspa.it/">3</a>, <a href="https://udr4.astralspa.it/">4</a>, <a href="https://udr5.astralspa.it/">5</a>, <a href="https://udr6.astralspa.it/">6</a>, <a href="https://udr7.astralspa.it/">7</a>, <a href="https://udr10.astralspa.it/">10</a>, <a href="https://udr11.astralspa.it/">11</a>, <a href="https://udr.astralspa.it/abbonamenti/">Metrebus Plus</a></li><li><a href="https://romamobilita.it/">Roma Servizi per la Mobilità</a> (CC BY)</li><li><a href="https://busone.app">BusOne</a>, Cotral, Trenitalia, <a href="https://transitous.org/sources/">Transitous</a> (non-commercial)</li><li><a href="https://cotralspa.it/wp-content/uploads/2026/11/COTRAL_CARTA-DEI-SERVIZI_2026.pdf">Cotral 2026</a>, <a href="https://www.atac.roma.it/biglietti-e-abbonamenti">ATAC</a>, <a href="https://www.regione.lazio.it/sites/default/files/documentazione/2026/Allegato-6-sistema-tariffario-10-03-2026.pdf">Regione Lazio</a></li><li><a href="https://www.adr.it/pax-fco-autobus">Aeroporti di Roma</a>, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></li><li><a href="https://www.flixbus.it/">FlixBus</a>, <a href="https://transport.data.gouv.fr/datasets/blablacar-bus-horaires-theoriques-et-temps-reel-du-reseau-europeen">BlaBlaCar Bus</a> (ODbL), <a href="https://www.toremar.it/">Toremar</a>, <a href="https://www.delcomar.it/">Delcomar</a>, <a href="https://transitous.org/sources/">Transitous</a></li><li><a href="https://www.laziomar.it/">Laziomar</a></li><li>GTT, GrandaBus, Regione Piemonte, Arriva Italia, SVAP, VITA, AMT Genova, ATM Milano, Trenord, Autolinee Varesine, Brescia Trasporti, ASF Autolinee, Autoguidovie, STAR Mobility, Alto Adige Mobilità, Trentino Trasporti, ACTV, ATV, Busitalia Veneto, Dolomiti Bus, TPL FVG, TPER, TEP, Start Romagna, SETA, Autolinee Toscane, GEST, TFT, Contram, ANM, EAV, AMTAB, STP Brindisi, SGM Lecce, Kyma Mobilità Taranto, ATAF Foggia, Ferrovie Appulo Lucane, Ferrotramviaria, Ferrovie del Gargano, SITA Sud, Miccolis, Regione Calabria, AMAT, AMTS, ATM Messina, Circumetnea, SAIS Autolinee, Interbus, Etna Trasporti, ARST, CTM, ATP Sassari, ATP Nuoro, ASPO Olbia: <a href="https://busone.app/">BusOne</a> (https://busone.app, non-commercial), <a href="https://transitous.org/sources/">Transitous</a>, open data (CC BY 4.0, IODL 2.0)</li><li><a href="https://www.alilaguna.it/">Alilaguna</a>, <a href="https://github.com/Comune-di-Cerignola/trasporti-gtfs">Comune di Cerignola</a> (CC BY 4.0)</li><li>Aeroporti: siti ufficiali, <a href="https://ourairports.com/data/">OurAirports</a> (public domain), OpenStreetMap</li><li>Italo: <a href="https://www.cciss.it/nap/">Punto di accesso nazionale</a>, <a href="https://github.com/deryclem/italo-gtfs">Clément Desouche</a> (CC BY 4.0)</li><li><a href="https://www.mimit.gov.it/it/open-data/elenco-dataset/carburanti-prezzi-praticati-e-anagrafica-degli-impianti">Ministero delle Imprese e del Made in Italy</a> (IODL 2.0)</li><li><a href="https://routing.openstreetmap.de/">routing.openstreetmap.de</a> (FOSSGIS, OSRM)</li><li>Treni in tempo reale: <a href="https://busone.app/">BusOne</a> (https://busone.app), Trenitalia (non-commercial)</li><li><a href="https://iechub.rfi.it/ArriviPartenze/">RFI, Monitor Arrivi &amp; Partenze live</a>, <a href="https://www.viaggiatreno.it/infomobilita/index.jsp">Viaggiatreno</a></li><li><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY)</li><li><a href="https://github.com/aubryio/minotor">minotor</a> (MIT), Archivo (SIL OFL)</li><li><a href="https://www.cciss.it/nap/mmtis/public/static/multimodal">Punto di accesso nazionale</a> (NAP, Ministero delle Infrastrutture e dei Trasporti): AIR Campania, SITA Sud, Busitalia Campania, Alilauro, TUA Abruzzo, Regione Molise, AMT Genova, Riviera Trasporti, ATC La Spezia, ATVO, APAM Mantova, ATB Bergamo, Bergamo Trasporti, Lecco Trasporti, STPS Sondrio, Navigazione Laghi e altre aziende di Lombardia, Piemonte e Puglia</li><li><a href="https://aircampania.it/linee-e-orari/">AIR Campania</a>, <a href="https://www.regione.campania.it/">Regione Campania</a> (calendario scolastico)</li><li>Cartina: <a href="https://leafletjs.com/">Leaflet</a> (BSD-2), © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>; tracciati delle linee pubblicati dalle aziende</li></ul>
+<p translate="no" style="margin-top:10px"><a href="https://sviluppoitaliadigitale.github.io/castelli-in-bus/dati/fonti.html" target="_blank" rel="noopener">Elenco completo delle fonti degli orari locali · Sources list ↗</a></p>
 <h2 style="margin-top:28px" translate="no">Privacy</h2>
 <p>Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate a nessuno. Le ultime ricerche restano solo su questo dispositivo.</p>
-<p>Se tocchi Uber o la ricerca di un taxi, i luoghi del viaggio passano a quel servizio.</p>
+<p>Se tocchi Uber, la ricerca di un taxi, «Apri il navigatore» o un collegamento a Google Maps, i luoghi del viaggio passano a quel servizio.</p>
 <p>Per calcolare la strada, partenza e arrivo vengono inviati al servizio di OpenStreetMap.</p>
-<p>La cartina delle linee carica lo sfondo da OpenStreetMap, che riceve solo la zona della mappa che guardi. La tua posizione sulla cartina resta sul dispositivo.</p>
+<p>La cartina carica lo sfondo da OpenStreetMap, che riceve la zona della mappa che guardi. Se tocchi «Io sono qui» la cartina si sposta dove sei: la posizione esatta resta sul dispositivo, ma da quella zona OpenStreetMap può capire all’incirca dove ti trovi.</p>
 <p>Orari, meteo, binari e ritardi dei treni si scaricano come file uguali per tutti da GitHub, Open-Meteo e BusOne: il tuo percorso non viene inviato.</p>
-<p>Sul dispositivo restano anche Casa, Lavoro e il carburante scelto.</p>
+<p>Sul dispositivo restano anche Casa, Lavoro, il carburante scelto, la lingua e gli orari scaricati. Il pulsante qui sotto li cancella tutti.</p>
 <p translate="no"><a href="https://sviluppoitaliadigitale.github.io/castelli-in-bus/privacy.html" target="_blank" rel="noopener">Privacy policy ↗</a></p>
 <button type="button" id="canc" class="lk">Azzera i dati salvati su questo dispositivo</button>
 <p translate="no" style="color:var(--soft);font-size:14px">Italia mobilità 1.0</p>

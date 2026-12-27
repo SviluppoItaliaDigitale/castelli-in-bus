@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Italia mobilità: informativa sulla privacy</title>
 <meta name="description" content="Che cosa fa l'app Italia mobilità con i tuoi dati: nessun account, nessuna pubblicità, nessun tracciamento.">
@@ -40,23 +41,29 @@ hr{border:0;border-top:1.5px solid #e6d9d2;margin:40px 0}
 <li>Le tue scelte per la stima del viaggio in auto (carburante e consumo).</li>
 <li>Gli orari scaricati, per usare l'app anche senza connessione.</li>
 </ul>
-<p>Questi dati non lasciano il telefono e l'app non li mette nel backup di Android. Si cancellano con il pulsante «Azzera i dati salvati su questo dispositivo» nella pagina Info, dalle impostazioni del telefono (cancella i dati dell'app) o disinstallando l'app.</p>
+<p>Questi dati non lasciano il telefono e l'app non li mette nel backup di Android. Il pulsante «Azzera i dati salvati su questo dispositivo» nella pagina Info li cancella tutti: ricerche, Casa e Lavoro, carburante, lingua e orari scaricati. Si cancellano anche dalle impostazioni del telefono (cancella i dati dell'app) o disinstallando l'app.</p>
 
 <h2>La posizione</h2>
-<p>L'app chiede la posizione solo quando tocchi una funzione che la usa: «Vicino», la tua posizione come partenza, «Io sono qui» sulla cartina. La posizione serve a trovare le fermate vicine e resta sul telefono. C'è una sola eccezione: se la usi come partenza e poi tocchi il pulsante che calcola la strada in auto, le coordinate vanno al servizio indicato più sotto. Puoi negare il permesso e scrivere il luogo a mano.</p>
+<p>L'app chiede la posizione solo quando tocchi una funzione che la usa: «Vicino», la tua posizione come partenza, «Io sono qui» sulla cartina. La posizione serve a trovare le fermate vicine e l'app non la invia a noi. Esce dal telefono solo in questi casi:</p>
+<ul>
+<li>se la usi come partenza e poi tocchi il pulsante che calcola la strada in auto, le coordinate vanno al servizio indicato più sotto;</li>
+<li>se la usi come partenza o arrivo e poi tocchi Uber, la ricerca di un taxi, «Apri il navigatore» o un collegamento a Google Maps, le coordinate passano a quel servizio;</li>
+<li>se tocchi «Io sono qui», la cartina si sposta dove sei e scarica da OpenStreetMap le immagini di quella zona: OpenStreetMap non riceve le coordinate esatte, ma dalla zona richiesta può capire all'incirca dove ti trovi.</li>
+</ul>
+<p>Puoi negare il permesso e scrivere il luogo a mano.</p>
 
 <h2>Servizi che l'app contatta</h2>
 <p>Per funzionare l'app scarica dati da questi servizi. Come ogni sito, ricevono l'indirizzo IP del telefono; l'app non invia loro il tuo nome né un identificativo.</p>
 <ul>
 <li><strong>GitHub Pages</strong> (GitHub, Inc.): orari, linee, avvisi e gli altri dati dell'app.</li>
 <li><strong>Open-Meteo</strong>: il meteo di alcune zone fisse. Non riceve la tua posizione.</li>
-<li><strong>OpenStreetMap</strong> (tile.openstreetmap.org): lo sfondo della cartina, solo quando apri una cartina. Riceve la zona della cartina che stai guardando.</li>
+<li><strong>OpenStreetMap</strong> (tile.openstreetmap.org): lo sfondo della cartina, solo quando apri una cartina. Riceve la zona della cartina che stai guardando; con «Io sono qui» è la zona in cui ti trovi.</li>
 <li><strong>routing.openstreetmap.de</strong> (FOSSGIS e.V.): solo se tocchi il pulsante che calcola la strada in auto, riceve le coordinate di partenza e di arrivo.</li>
 <li><strong>BusOne</strong> (proxy.busone.app): binari e ritardi dei treni.</li>
 </ul>
 
 <h2>Collegamenti verso altri siti e app</h2>
-<p>Quando tocchi un collegamento (biglietti, taxi, Uber, Google Maps, siti di aziende e aeroporti) si apre il sito o l'app di quel servizio, che ha le sue regole sulla privacy. Se tocchi Uber o la ricerca su Google Maps, i luoghi del viaggio o il nome cercato passano a quel servizio.</p>
+<p>Quando tocchi un collegamento (biglietti, taxi, Uber, Google Maps, siti di aziende e aeroporti) si apre il sito o l'app di quel servizio, che ha le sue regole sulla privacy. Se tocchi Uber, la ricerca di un taxi, «Apri il navigatore» o la ricerca su Google Maps, i luoghi del viaggio (partenza e arrivo) o il nome cercato passano a quel servizio.</p>
 
 <h2>Minori</h2>
 <p>L'app non è rivolta ai bambini e non raccoglie dati di nessuno, minori compresi.</p>
@@ -91,23 +98,29 @@ hr{border:0;border-top:1.5px solid #e6d9d2;margin:40px 0}
 <li>Your choices for the car trip estimate (fuel and consumption).</li>
 <li>Downloaded timetables, so the app also works offline.</li>
 </ul>
-<p>This data never leaves the phone and the app keeps it out of Android backups. You can delete it with the «Azzera i dati salvati su questo dispositivo» button on the Info page, from the phone settings (clear the app's data) or by uninstalling the app.</p>
+<p>This data never leaves the phone and the app keeps it out of Android backups. The «Azzera i dati salvati su questo dispositivo» button on the Info page deletes all of it: searches, Casa and Lavoro, fuel, language and downloaded timetables. You can also delete it from the phone settings (clear the app's data) or by uninstalling the app.</p>
 
 <h2>Location</h2>
-<p>The app asks for your location only when you tap a feature that uses it: «Vicino» (nearby), your position as the starting point, «Io sono qui» (I am here) on the map. Location is used to find nearby stops and stays on the phone. There is one exception: if you use it as the starting point and then tap the button that computes the car route, the coordinates go to the service listed below. You can deny the permission and type the place instead.</p>
+<p>The app asks for your location only when you tap a feature that uses it: «Vicino» (nearby), your position as the starting point, «Io sono qui» (I am here) on the map. Location is used to find nearby stops and the app never sends it to us. It leaves the phone only in these cases:</p>
+<ul>
+<li>if you use it as the starting point and then tap the button that computes the car route, the coordinates go to the service listed below;</li>
+<li>if you use it as origin or destination and then tap Uber, the taxi search, «Apri il navigatore» (open the navigator) or a Google Maps link, the coordinates are passed to that service;</li>
+<li>if you tap «Io sono qui», the map moves to where you are and downloads the images of that area from OpenStreetMap: OpenStreetMap does not receive your exact coordinates, but from the requested area it can tell roughly where you are.</li>
+</ul>
+<p>You can deny the permission and type the place instead.</p>
 
 <h2>Services the app contacts</h2>
 <p>To work, the app downloads data from these services. Like any website, they receive the phone's IP address; the app does not send them your name or any identifier.</p>
 <ul>
 <li><strong>GitHub Pages</strong> (GitHub, Inc.): timetables, lines, notices and the other app data.</li>
 <li><strong>Open-Meteo</strong>: weather for a few fixed areas. It does not receive your location.</li>
-<li><strong>OpenStreetMap</strong> (tile.openstreetmap.org): the map background, only when you open a map. It receives the area of the map you are viewing.</li>
+<li><strong>OpenStreetMap</strong> (tile.openstreetmap.org): the map background, only when you open a map. It receives the area of the map you are viewing; with «Io sono qui» that is the area where you are.</li>
 <li><strong>routing.openstreetmap.de</strong> (FOSSGIS e.V.): only if you tap the button that computes the car route, it receives the coordinates of origin and destination.</li>
 <li><strong>BusOne</strong> (proxy.busone.app): train platforms and delays.</li>
 </ul>
 
 <h2>Links to other sites and apps</h2>
-<p>When you tap a link (tickets, taxi, Uber, Google Maps, operator and airport websites) the site or app of that service opens, with its own privacy rules. If you tap Uber or the Google Maps search, the places of your trip or the name you searched are passed to that service.</p>
+<p>When you tap a link (tickets, taxi, Uber, Google Maps, operator and airport websites) the site or app of that service opens, with its own privacy rules. If you tap Uber, the taxi search, «Apri il navigatore» or the Google Maps search, the places of your trip (origin and destination) or the name you searched are passed to that service.</p>
 
 <h2>Children</h2>
 <p>The app is not directed at children and collects no data from anyone, children included.</p>

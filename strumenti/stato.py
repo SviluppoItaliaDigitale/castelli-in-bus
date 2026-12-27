@@ -3,8 +3,11 @@
 - scaduti: zona per zona, le aziende di cui e' finito l'orario pubblicato, con l'ultimo giorno pubblicato; le loro linee restano
   con l'ultimo orario noto (proroga.py) e l'app lo dice a chi cerca un viaggio dopo quel giorno;
 - tenute: le fonti che stanotte non sono arrivate e sono rimaste con la copia delle notti prima (scarica.py);
-- nuove, da_valutare: le fonti trovate nei cataloghi (catalogo.py).
-Scrive anche il riassunto nella pagina del lavoro su GitHub. Uso: stato.py cartella_di_lavoro uscita.json"""
+- nuove, da_valutare: le fonti trovate nei cataloghi (catalogo.py);
+- avvisi: cose che gli script non sanno ancora trattare (corse a frequenza, coincidenze vietate); saltate: le zone che stanotte non sono riuscite;
+- in_verifica: le fonti fermate dal guardiano (guardia.py) perche' il file nuovo e' cambiato troppo o non e' valido.
+Scrive anche fonti.json, l'elenco pubblico delle fonti degli orari locali con le condizioni d'uso dichiarate da chi le pubblica,
+e il riassunto nella pagina del lavoro su GitHub. Uso: stato.py cartella_di_lavoro uscita.json"""
 import glob, json, os, re, sys, time
 D, U = sys.argv[1:3]
 def leggi(f, vuoto):
@@ -15,10 +18,53 @@ for f in sorted(glob.glob(f'{D}/*.zip.scaduti.json')):
     m = re.search(r'(?:zona-(\w+)|unito)\.zip\.scaduti\.json$', f); v = leggi(f, {})
     if m and v and (m[1] is None or os.path.exists(f'{D}/zone/dati/{m[1]}-fermate.bin')): scaduti[m[1] or ''] = v
 tenute = leggi(f'{D}/tenute.json', {}); A = leggi(f'{D}/fonti-auto.json', {}); N = leggi(f'{D}/novita.json', {})
+# fonti fermate dal guardiano (guardia.py): hanno la copia buona di prima ma non sono fonti «che non hanno risposto»
+verifica = leggi(f'{D}/in-verifica.json', {}); tenute = {k: v for k, v in tenute.items() if k not in verifica}
+avvisi = sorted({a for f in glob.glob(f'{D}/*.zip.avvisi.json') for a in leggi(f, [])})
+def elenco(f):
+    try: return sorted(set(open(f, encoding='utf8').read().split()))
+    except Exception: return []
+saltate = elenco(f'{D}/zone-saltate.txt'); zone_tenute = elenco(f'{D}/zone-tenute.txt')
 os.environ.setdefault('TZ', 'Europe/Rome'); time.tzset(); oggi = time.strftime('%Y-%m-%d')
-S = dict(giorno=oggi, scaduti=scaduti, tenute=tenute, nuove=A.get('nuove') or [], da_valutare=A.get('da_valutare') or [])
+S = dict(giorno=oggi, scaduti=scaduti, tenute=tenute, nuove=A.get('nuove') or [], da_valutare=A.get('da_valutare') or [], avvisi=avvisi, saltate=saltate, zone_tenute=zone_tenute, in_verifica=verifica)
 json.dump(S, open(U + '.tmp', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':')); os.replace(U + '.tmp', U)
+# elenco pubblico delle fonti degli orari locali: nome, da dove arriva, condizioni d'uso dichiarate. Niente permessi inventati: dove non sono dichiarate lo si dice
+try:
+    import fonti as _fonti
+    F = _fonti.leggi(); C = leggi(f'{D}/condizioni.json', {}); CN, CT = C.get('nap') or {}, C.get('transitous') or {}
+    def voce(z, k):
+        nome = F['nomi'].get(k) or re.sub(r'^(nap_auto_|nap_|bo_)', '', k).replace('-', ' ').replace('_', ' ')
+        if k.startswith('nap_'):
+            c = CN.get(str(F['nap'].get(k, ''))) or ['', '', '']
+            return dict(z=z, n=nome, o='Punto di accesso nazionale', l=c[0] or 'non dichiarate', u='https://www.cciss.it/nap/mmtis/public/catalog/Asset')
+        if k.startswith('bo_'): return dict(z=z, n=nome, o='BusOne', l='uso non commerciale, citando BusOne e la fonte originale', u='https://busone.app')
+        if k in F['dirette']: return dict(z=z, n=nome, o='sito di chi pubblica', l='vedi il sito', u=F['dirette'][k])
+        c = CT.get(k) or ['', '']
+        # molte fonti di Transitous sono preparate da BusOne, che le concede solo per usi non commerciali: lo dice il testo di attribuzione
+        return dict(z=z, n=nome, o='Transitous', l=c[0] or ('uso non commerciale, citando BusOne e la fonte originale' if 'busone' in c[1].lower() else 'non dichiarata'), a=c[1], u='https://github.com/public-transport/transitous/blob/main/feeds/it.json')
+    voci = [voce(z, k) for z, v in F['zone'].items() for k in v]
+    if CN or CT:   # senza i cataloghi di stanotte resta l'elenco della notte prima
+        Uf = os.path.join(os.path.dirname(U), 'fonti.json'); json.dump(dict(giorno=oggi, voci=voci), open(Uf + '.tmp', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':')); os.replace(Uf + '.tmp', Uf)
+        # la stessa cosa in una pagina che si legge (solo testo e collegamenti, nessuno script): l'app la apre da «Fonti e licenze»
+        import html as _h
+        E = _h.escape; ZN = dict(no='Piemonte, Valle d’Aosta e Liguria', lo='Lombardia', ne='Trentino-Alto Adige e Veneto', fv='Friuli-Venezia Giulia', er='Emilia-Romagna', ce='Toscana e Marche', am='Abruzzo e Molise', su='Campania, Puglia, Basilicata e Calabria', si='Sicilia', sa='Sardegna')
+        righe_f = ''.join(f'<tr><td>{E(ZN.get(v["z"], v["z"]))}</td><td>{E(v["n"])}</td><td><a href="{E(v["u"])}" rel="noopener">{E(v["o"])}</a></td><td>{E(v["l"])}{"<br><small>" + E(v["a"]) + "</small>" if v.get("a") else ""}</td></tr>' for v in sorted(voci, key=lambda v: (list(ZN).index(v['z']) if v['z'] in ZN else 99, v['n'].lower())) if str(v.get('u', '')).startswith('https://'))
+        pag = f'''<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Italia mobilità: fonti degli orari locali</title>
+<style>body{{font:16px/1.5 system-ui,sans-serif;margin:0 auto;max-width:900px;padding:16px;color:#1c1c1c;background:#fff}}h1{{font-size:22px}}table{{border-collapse:collapse;width:100%;font-size:14px}}td,th{{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}}small{{color:#555}}@media(prefers-color-scheme:dark){{body{{background:#15171a;color:#eee}}td,th{{border-color:#333}}small{{color:#aaa}}a{{color:#8ab4f8}}}}</style></head><body>
+<h1>Italia mobilità: fonti degli orari locali</h1>
+<p>Elenco aggiornato da solo ogni notte, l’ultima volta il {oggi[8:10]}/{oggi[5:7]}/{oggi[:4]}: {len(voci)} fonti. Per ogni fonte: da dove arriva il file e le condizioni d’uso dichiarate da chi lo pubblica (non le decidiamo noi). L’app è gratuita e non commerciale. Lazio, treni, bus a lunga percorrenza e navi sono nella pagina Info dell’app, alla voce «Fonti e licenze».</p>
+<p lang="en">Sources of local timetables, refreshed automatically every night. For each source: where the file comes from and the terms of use declared by its publisher.</p>
+<table><thead><tr><th>Zona</th><th>Fonte</th><th>Da dove arriva</th><th>Condizioni dichiarate</th></tr></thead><tbody>{righe_f}</tbody></table>
+</body></html>'''
+        Uh = os.path.join(os.path.dirname(U), 'fonti.html'); open(Uh + '.tmp', 'w', encoding='utf8').write(pag); os.replace(Uh + '.tmp', Uh)
+except Exception as e: print('elenco delle fonti non scritto:', str(e)[:200])
 it = lambda g: f'{g[8:10]}/{g[5:7]}/{g[:4]}'; righe = ['## Orari: come è andata stanotte', '']
+if saltate: righe.append(f'- **ZONE NON PREPARATE STANOTTE**: {", ".join(saltate)}. ' + (f'Resta la copia pubblicata la notte prima per: {", ".join(zone_tenute)}. ' if zone_tenute else '') + (f'Senza copia (lì l\'app ha solo treni e linee nazionali): {", ".join(z for z in saltate if z not in zone_tenute)}. ' if set(saltate) - set(zone_tenute) else '') + 'Il secondo giro della notte riprova.')
+if avvisi: righe += ['- **Da guardare**: ' + '; '.join(avvisi[:20])]
+if verifica: righe += [f'- **Fonti in verifica (fermate dal guardiano, resta la copia buona)**: {len(verifica)}'] + [f'  - {k}: {v[1]}, dal {v[0]}, notte {v[2]}' for k, v in sorted(verifica.items())]
 n = sum(len(v) for v in scaduti.values())
 righe.append(f'- **Orari finiti, tenuti online con l\'ultimo orario noto**: {n} aziende' + (':' if n else ''))
 for z, v in scaduti.items(): righe += [f'  - {z or "Lazio e nazionali"}: ' + ', '.join(f'{a.replace("|", " UdR ")} (fino al {it(g)})' for a, g in sorted(v.items(), key=lambda x: x[1])[:40])]
