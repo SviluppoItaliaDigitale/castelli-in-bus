@@ -2,7 +2,7 @@
 """Prezzi medi dei carburanti dal Ministero delle Imprese e del Made in Italy (licenza IODL 2.0): media nazionale del giorno. Uso: carburanti.py uscita.json"""
 import collections, json, re, sys, urllib.request
 try:
-    t = urllib.request.urlopen(urllib.request.Request('https://www.mimit.gov.it/images/stories/carburanti/MediaRegionaleStradale.csv', headers={'User-Agent': 'muoviamoci-in-coincidenza'}), timeout=60).read().decode('latin1').splitlines()
+    t = urllib.request.urlopen(urllib.request.Request('https://www.mimit.gov.it/images/stories/carburanti/MediaRegionaleStradale.csv', headers={'User-Agent': 'italia-mobilita'}), timeout=60).read().decode('latin1').splitlines()
     g = re.search(r'(\d\d)-(\d\d)-(\d{4})', t[0]); v = collections.defaultdict(list)
     for r in t[2:]:
         x = r.split(';')

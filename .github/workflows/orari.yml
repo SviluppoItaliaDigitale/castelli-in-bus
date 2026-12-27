@@ -53,14 +53,22 @@ jobs:
         with:
           path: lavoro/overture
           key: overture-2-${{ steps.ov.outputs.v }}
+      - name: Quadri orari di AIR Campania già letti
+        # i PDF dell'azienda si leggono una volta sola: nelle notti dopo si scaricano solo quelli nuovi
+        if: steps.oggi.outputs.fatto != '1'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: lavoro/air
+          key: air-1-${{ github.run_id }}
+          restore-keys: air-1-
       - name: Programmi che servono
         if: steps.oggi.outputs.fatto != '1'
         run: |
           npm ci --ignore-scripts
           # in un ambiente Python separato, cosi' non dipende da come e' fatto il computer di GitHub; se non riesce si prova nel profilo dell'utente
-          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install --quiet overturemaps==2.2.0 shapely==2.2.0 && echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH" \
-            || pip install --quiet --user --break-system-packages overturemaps==2.2.0 shapely==2.2.0 \
-            || echo "senza Overture e shapely i luoghi restano quelli di prima"
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install --quiet overturemaps==2.2.0 shapely==2.2.0 pdfplumber==0.11.11 && echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH" \
+            || pip install --quiet --user --break-system-packages overturemaps==2.2.0 shapely==2.2.0 pdfplumber==0.11.11 \
+            || echo "senza Overture, shapely e pdfplumber i luoghi restano quelli di prima e il calendario di AIR Campania non si corregge"
       - name: Scarica e prepara tutti i dati
         if: steps.oggi.outputs.fatto != '1'
         run: bash strumenti/aggiorna.sh

@@ -12,7 +12,7 @@ def chiave(s):
     s = re.sub(r'\(.*?\)|\bBinario \d.*$|\bCc\d+$', ' ', re.sub(r'^Stazione\s+', '', s, flags=re.I))
     return ' '.join('s' if w in ('santa', 'santo', 'san', 'sant', 'ss') else w for w in nn(s).split() if w not in ('di', 'del', 'della', 'dei', 'd', 'de'))
 try:
-    r = urllib.request.Request('https://iechub.rfi.it/ArriviPartenze/', headers={'User-Agent': 'Mozilla/5.0 (compatible; muoviamoci-in-coincidenza; elenco stazioni, una volta al giorno)'})
+    r = urllib.request.Request('https://iechub.rfi.it/ArriviPartenze/', headers={'User-Agent': 'Mozilla/5.0 (compatible; italia-mobilita; elenco stazioni, una volta al giorno)'})
     h = urllib.request.urlopen(r, timeout=60).read().decode('utf8', 'replace')
 except Exception as e: fermo(e)
 R = {}

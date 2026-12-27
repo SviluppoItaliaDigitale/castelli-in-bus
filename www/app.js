@@ -499,52 +499,60 @@ async function vicini() {
 $('vr').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) mostraLinea(b.dataset.l, 'vicino'); });
 const ROMA = t => !['Astral', 'Cotral', 'Trenitalia', ...LUNGHI, ...NAVI].includes(t.ente);
 const GRUPPI = { Tutte: () => 1, Astral: t => t.ente === 'Astral', Cotral: t => t.ente === 'Cotral', ATAC: t => t.ente === 'Atac', Metro: t => t.tipo === 1, Tram: t => t.tipo === 0, Treni: t => t.tipo === 2, 'Altri bus di Roma': t => ROMA(t) && t.ente !== 'Atac', 'FlixBus, BlaBlaCar Bus': t => LUNGHI.includes(t.ente), Navi: t => t.tipo === 4 };
-const pulsanti = () => { $('lf').innerHTML = Object.keys(GRUPPI).map(k => `<button type="button" data-k="${k}" aria-pressed="${k === filtro}">${L(k)}</button>`).join(''); };
+const pulsanti = () => { $('lf').hidden = !!zonaL; $('lf').innerHTML = Object.keys(GRUPPI).map(k => `<button type="button" data-k="${k}" aria-pressed="${k === filtro}">${L(k)}</button>`).join(''); };
 $('lf').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filtro = b.dataset.k; pulsanti(); sottoFiltri(); disegnaLinee(); });
 // altri filtri senza scrivere: l'Unità di Rete per Astral e il comune o il capolinea, scelti da un elenco
-let udrL = '', postoL = ''; const nomiLinea = t => t.area ? (t.ente === 'Cotral' ? t.area.split(' - ') : [t.area]).map(x => x.trim()).filter(Boolean) : [];
+let udrL = '', postoL = '', zonaL = '', enteL = ''; const ELENCHI = new Map(), NOMI_ZONE = { no: 'Piemonte, Valle d’Aosta e Liguria', lo: 'Lombardia', ne: 'Trentino-Alto Adige e Veneto', fv: 'Friuli-Venezia Giulia', er: 'Emilia-Romagna', ce: 'Toscana e Marche', am: 'Abruzzo e Molise', su: 'Campania, Puglia, Basilicata e Calabria', si: 'Sicilia', sa: 'Sardegna' }; const nomiLinea = t => t.area ? (t.ente === 'Cotral' ? t.area.split(' - ') : [t.area]).map(x => x.trim()).filter(Boolean) : [];
 function sottoFiltri() {
+  // fuori dal Lazio le linee si scelgono per azienda
+  if (zonaL) { const az = [...new Set(elenco.map(t => t.ente))].sort((a, b) => a.localeCompare(b, 'it')); if (!az.includes(enteL)) enteL = ''; $('lf2').innerHTML = az.length > 1 ? `<select id="le" aria-label="${L('Tutte le aziende')}" translate="no"><option value="">${L('Tutte le aziende')} (${az.length})</option>${az.map(x => `<option${x === enteL ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''; return; }
   const base = elenco.filter(t => GRUPPI[filtro](t)), udr = filtro === 'Astral' ? [...new Set(base.map(t => t.udr).filter(Boolean))].sort((a, b) => a - b) : []; if (!udr.includes(udrL)) udrL = '';
   const nomi = [...new Set(base.filter(t => !udrL || t.udr === udrL).flatMap(nomiLinea))].sort((a, b) => a.localeCompare(b, 'it')); if (!nomi.includes(postoL)) postoL = '';
   $('lf2').innerHTML = (udr.length ? `<div class="filtri" role="group" translate="no"><button type="button" data-u="" aria-pressed="${!udrL}">${L('Tutte')}</button>${udr.map(u => `<button type="button" data-u="${u}" aria-pressed="${u === udrL}">UdR ${u}</button>`).join('')}</div>` : '') + (nomi.length > 1 ? `<select id="lp" aria-label="${L('Comune o capolinea')}" translate="no"><option value="">${L('Comune o capolinea')}</option>${nomi.map(x => `<option${x === postoL ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` : '');
 }
 $('lf2').addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (!b) return; udrL = b.dataset.u; sottoFiltri(); disegnaLinee(); });
-$('lf2').addEventListener('change', e => { if (e.target.id === 'lp') { postoL = e.target.value; disegnaLinee(); } });
+$('lf2').addEventListener('change', e => { if (e.target.id === 'lp') { postoL = e.target.value; disegnaLinee(); } if (e.target.id === 'le') { enteL = e.target.value; disegnaLinee(); } });
+$('lz').addEventListener('change', e => { zonaL = e.target.value; enteL = udrL = postoL = ''; filtro = 'Tutte'; $('lq').value = ''; pulsanti(); caricaLinee(true); });
 // i mezzi del gruppo scelto compaiono anche nel disegno in alto
 const vetrina = () => { const m = (ente, tipo, n) => ({ bus: 1, ente, tipo, n, area: '' }); testata({ Tutte: [m('Astral', 3, '1'), m('Cotral', 3, '1'), m('Atac', 3, '1'), m('Trenitalia', 2, 'Treno'), m('Atac', 1, 'MEA')], Astral: [m('Astral', 3, '1')], Cotral: [m('Cotral', 3, '1'), m('Cotral', 2, 'Metromare')], ATAC: [m('Atac', 3, '1'), m('Atac', 0, '8'), m('Atac', 1, 'MEA')], Metro: [m('Atac', 1, 'MEA'), m('Atac', 1, 'MEB'), m('Atac', 1, 'MEC')], Tram: [m('Atac', 0, '8')], Treni: [m('Trenitalia', 2, 'Treno'), m('Trenitalia', 2, 'Leonardo Express')], 'Altri bus di Roma': [m('TROIANI', 3, '1')], 'FlixBus, BlaBlaCar Bus': [m('FlixBus', 3, 'FlixBus')], Navi: [m('Laziomar', 4, 'Laziomar')] }[filtro]); scenari(SCENE[filtro]); };
 $('lq').addEventListener('input', disegnaLinee);
-$('l-az').addEventListener('click', () => { $('lq').value = ''; filtro = 'Tutte'; udrL = postoL = ''; pulsanti(); sottoFiltri(); disegnaLinee(); });
-async function caricaLinee() {
-  if (elenco.length) return vetrina(); $('lr').innerHTML = attesa();
+$('l-az').addEventListener('click', () => { $('lq').value = ''; filtro = 'Tutte'; udrL = postoL = enteL = ''; if (zonaL) { zonaL = ''; $('lz').value = ''; pulsanti(); return caricaLinee(true); } pulsanti(); sottoFiltri(); disegnaLinee(); });
+async function caricaLinee(cambia) {
+  if (!cambia && elenco.length) return vetrina();
+  const z = zonaL; if (ELENCHI.has(z)) { elenco = ELENCHI.get(z); sottoFiltri(); return disegnaLinee(); }
+  elenco = []; $('lf2').innerHTML = ''; $('lr').innerHTML = attesa();
   const g = giorni.find(x => { const [y, m, d] = x.split('-').map(Number), w = new Date(y, m - 1, d).getDay(); return x >= oggiG() && w > 0 && w < 6; }) || oggiG();
-  const tutte = new Map(); for (const k of [...new Set([oggiG(), g])]) { const x = await chiedi({ giorno: k, cosa: 'linee' }); if (x.errore) { $('lr').innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; } for (const v of x.dati) if (!tutte.has(v.nome)) tutte.set(v.nome, { ...v, ...scomponi(v.nome, v.tipo), g: k }); }
-  elenco = [...tutte.values()].map(t => ({ ...t, q: norm([linea(t), gestore(t), t.area].join(' ')) })).sort((a, b) => (a.ente !== 'Astral') - (b.ente !== 'Astral') || (a.ente !== 'Cotral') - (b.ente !== 'Cotral') || (ROMA(a) && ROMA(b) ? (a.tipo === 3) - (b.tipo === 3) || (a.ente !== 'Atac') - (b.ente !== 'Atac') : 0) || (a.area || '').localeCompare(b.area || '') || a.n.localeCompare(b.n, 'it', { numeric: true })); sottoFiltri(); disegnaLinee();
+  const tutte = new Map(); for (const k of [...new Set([oggiG(), g])]) { const x = await chiedi({ giorno: k, cosa: 'linee', zona: z }); if (z !== zonaL) return; if (x.errore) { $('lr').innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; } for (const v of x.dati) if (!tutte.has(v.nome) && (!z || v.nome.endsWith('|z'))) tutte.set(v.nome, { ...v, ...scomponi(v.nome, v.tipo), g: k }); }
+  const num = (a, b) => a.n.localeCompare(b.n, 'it', { numeric: true });
+  elenco = [...tutte.values()].map(t => ({ ...t, q: norm([linea(t), gestore(t), t.area, z ? t.ente : ''].join(' ')) })).sort(z ? (a, b) => a.ente.localeCompare(b.ente, 'it') || num(a, b) || (a.area || '').localeCompare(b.area || '') : (a, b) => (a.ente !== 'Astral') - (b.ente !== 'Astral') || (a.ente !== 'Cotral') - (b.ente !== 'Cotral') || (ROMA(a) && ROMA(b) ? (a.tipo === 3) - (b.tipo === 3) || (a.ente !== 'Atac') - (b.ente !== 'Atac') : 0) || (a.area || '').localeCompare(b.area || '') || num(a, b));
+  ELENCHI.set(z, elenco); sottoFiltri(); disegnaLinee();
 }
 // elenco a pagine: avanti e indietro, oppure la pagina scelta dall'elenco, senza dover scrivere
 let paginaL = 0; const PER = 50, frecce = () => document.documentElement.dir === 'rtl' ? ['→', '←'] : ['←', '→'];
 function disegnaLinee(stessa) {
   vetrina(); if (stessa !== true) paginaL = 0;
-  const q = norm($('lq').value).split(' ').filter(Boolean), l = elenco.filter(t => GRUPPI[filtro](t) && (!udrL || t.udr === udrL) && (!postoL || nomiLinea(t).includes(postoL)) && q.every(w => (' ' + t.q).includes(' ' + w)));
+  const q = norm($('lq').value).split(' ').filter(Boolean), l = elenco.filter(t => (zonaL ? !enteL || t.ente === enteL : GRUPPI[filtro](t) && (!udrL || t.udr === udrL) && (!postoL || nomiLinea(t).includes(postoL))) && q.every(w => (' ' + t.q).includes(' ' + w)));
   const n = Math.max(1, Math.ceil(l.length / PER)); paginaL = Math.max(0, Math.min(paginaL, n - 1)); const a = paginaL * PER, v = l.slice(a, a + PER), [ind, av] = frecce(), num = x => x.toLocaleString(LOC);
   const pag = k => l.length > PER ? `<div class="sfoglia" translate="no"><button type="button" data-pag="-1"${paginaL ? '' : ' disabled'}>${ind} ${L('Indietro')}</button><select aria-label="${L('Linee: {n}', { n: l.length })}" data-pagina="${k}">${Array.from({ length: n }, (_, i) => `<option value="${i}"${i === paginaL ? ' selected' : ''}>${num(i * PER + 1)}–${num(Math.min(l.length, (i + 1) * PER))}</option>`).join('')}</select><button type="button" data-pag="1"${paginaL < n - 1 ? '' : ' disabled'}>${L('Avanti')} ${av}</button></div>` : '';
-  $('lr').innerHTML = `<p class="stato" style="padding:14px 0 6px">${L('Linee: {n}', { n: num(l.length) })}</p>` + pag(0) + v.map(t => `<button type="button" class="riga" data-l="${esc(t.nome)}"><span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span><strong>${esc(['Cotral', 'Trenitalia', ...LUNGHI, ...NAVI].includes(t.ente) ? t.area : gestore(t))}</strong></button>`).join('') + pag(1) + (v.length > 12 ? `<p style="text-align:center;margin:0"><button type="button" class="ar-t" data-su="1">↑ ${L('Filtri')}</button></p>` : '');
+  $('lr').innerHTML = `<p class="stato" style="padding:14px 0 6px">${L('Linee: {n}', { n: num(l.length) })}</p>` + pag(0) + v.map(t => `<button type="button" class="riga" data-l="${esc(t.nome)}"><span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span><strong>${esc(t.udr === 'z' ? t.ente + ' → ' + testo(t.area || '') : ['Cotral', 'Trenitalia', ...LUNGHI, ...NAVI].includes(t.ente) ? t.area : gestore(t))}</strong></button>`).join('') + pag(1) + (v.length > 12 ? `<p style="text-align:center;margin:0"><button type="button" class="ar-t" data-su="1">↑ ${L('Filtri')}</button></p>` : '');
   // se le parole dei pulsanti sono lunghe l'elenco delle pagine va a capo, largo quanto lo schermo
   for (const e of $('lr').querySelectorAll('.sfoglia')) e.classList.toggle('capo', e.querySelector('select').offsetWidth < 84);
 }
 const vaiPagina = (p, giu) => { paginaL = p; disegnaLinee(true); if (giu) $('lr').scrollIntoView({ block: 'start' }); };
 $('lr').addEventListener('change', e => { if (e.target.dataset.pagina) vaiPagina(+e.target.value, e.target.dataset.pagina === '1'); });
 $('lr').addEventListener('click', e => { if (e.target.closest('[data-su]')) return $('lq').closest('.camp').scrollIntoView({ block: 'start' }); const p = e.target.closest('[data-pag]'); if (p) vaiPagina(paginaL + +p.dataset.pag, p.parentNode !== $('lr').querySelector('.sfoglia')); });
-$('lr').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) mostraLinea(b.dataset.l, 'linee'); });
-async function mostraLinea(n, da) {
+$('lr').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) mostraLinea(b.dataset.l, 'linee', zonaL); });
+async function mostraLinea(n, da, zl = zonaV) {
   document.querySelectorAll('nav button').forEach(x => x.dataset.v === 'linee' ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')); apri('linee');
   const U = $('l-una'); $('l-elenco').hidden = true; U.hidden = false; U.innerHTML = attesa();
   const t0 = elenco.find(t => t.nome === n), prove = [...new Set([oggiG(), t0?.g, ...giorni.filter(g => g >= oggiG())])].filter(Boolean); let v = [], g;
-  for (g of prove) { v = (await chiedi({ giorno: g, cosa: 'linea', nome: n, zona: da ? zonaV : '' })).dati || []; if (v.length) break; }
+  for (g of prove) { v = (await chiedi({ giorno: g, cosa: 'linea', nome: n, zona: da ? zl : '' })).dati || []; if (v.length) break; }
   const t = { ...scomponi(n, t0?.tipo ?? 3), bus: 1 }; if (!v.length) { U.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
   testata([t]); { const p = v[0].punti; scenari([p[0], p[p.length >> 1], p.at(-1)].map(x => luogoScena(...x))); } let i = 0, c = 0; const ora = g === iso(new Date()) ? adesso() : 0, prossima = () => { c = Math.max(0, v[i].corse.findIndex(x => x[0] >= ora)); }; prossima();
-  U.innerHTML = `<button type="button" id="ind" style="font-weight:700;color:var(--uva);padding:0">${L('Torna indietro')}</button><h2 style="margin-top:6px"><span class="t" style="--ente:${colore(t)};font-size:22px;padding:5px 12px">${esc(linea(t))}</span></h2><p style="margin-top:8px">${esc(dett(t))}. ${L('Orari del {d}', { d: lungo(g) })}</p><p style="margin-top:6px;color:var(--soft)">${L('Tocca una fermata per sceglierla come partenza o destinazione.')}</p><div class="due"><div><label for="lv">${L('Percorso')}</label><select id="lv">${v.map((x, k) => `<option value="${k}">${nome(x.fermate[0])} → ${nome(x.fermate.at(-1))} (${L('Fermate: {n}', { n: x.fermate.length })})</option>`).join('')}</select></div><div><label for="lc">${L('Corsa in partenza alle')}</label><select id="lc"></select></div></div><ol class="ferm" id="lfm" style="--ente:${colore(t)}"></ol>`;
+  U.innerHTML = `<button type="button" id="ind" style="font-weight:700;color:var(--uva);padding:0">${L('Torna indietro')}</button><h2 style="margin-top:6px"><span class="t" style="--ente:${colore(t)};font-size:22px;padding:5px 12px">${esc(linea(t))}</span></h2><p style="margin-top:8px">${esc(dett(t))}. ${L('Orari del {d}', { d: lungo(g) })}</p><p style="margin-top:6px;color:var(--soft)">${L('Tocca una fermata per sceglierla come partenza o destinazione.')}</p><div class="due"><div><label for="lv">${L('Percorso')}</label><select id="lv">${v.map((x, k) => `<option value="${k}">${nome(x.fermate[0])} → ${nome(x.fermate.at(-1))} (${L('Fermate: {n}', { n: x.fermate.length })})</option>`).join('')}</select></div><div><label for="lc">${L('Corsa in partenza alle')}</label><select id="lc"></select></div></div><button type="button" class="azz" id="cart-b">${L('Cartina del percorso')}</button><ol class="ferm" id="lfm" style="--ente:${colore(t)}"></ol>`;
   const corse = () => { $('lc').innerHTML = v[i].corse.map((x, k) => `<option value="${k}"${k === c ? ' selected' : ''}>${hm(x[0])}</option>`).join(''); fm(); }, fm = () => { $('lfm').innerHTML = v[i].fermate.map((f, k) => `<li><time>${hm(v[i].corse[c][k])}</time><div><button type="button" class="fs" data-f="${k}" aria-expanded="false">${nome(f)}</button></div></li>`).join(''); };
   corse(); $('lv').onchange = e => { i = +e.target.value; prossima(); corse(); }; $('lc').onchange = e => { c = +e.target.value; fm(); };
+  $('cart-b').onclick = () => cartina(n, /\|z$/.test(n) ? zl : '', t, v[i], v[i].corse[c]);
   $('lfm').onclick = e => {
     const q = e.target.closest('[data-q]'), b = e.target.closest('[data-f]'), box = $('lfm').querySelector('.qui');
     if (q) { const k = +box.dataset.k, x = v[i].punti[k]; scegli(q.dataset.q, [testo(v[i].fermate[k]), 'Mappa', x[0], x[1]]); q.textContent = '✓ ' + q.textContent; return; }
@@ -555,7 +563,88 @@ async function mostraLinea(n, da) {
 }
 $('ris').addEventListener('toggle', e => { if (e.target.classList?.contains('fo') && e.target.open) { const i = e.target.closest('.p').dataset.i; if (trovati[i]) testata(trovati[i].tratti), scenePercorso(trovati[i].tratti); } }, true);
 // tasto indietro di Android: chiude la linea aperta, poi torna a Percorso, poi esce
-window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if ($('mappa').open) $('mappa').close(); else if (!$('l-una').hidden && !$('v-linee').hidden) $('ind')?.click(); else if ($('v-percorso').hidden) document.querySelector('nav [data-v=percorso]').click(); else window.Capacitor.Plugins.App.exitApp(); });
+window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if ($('cartina').open) $('cartina').close(); else if ($('mappa').open) $('mappa').close(); else if (!$('l-una').hidden && !$('v-linee').hidden) $('ind')?.click(); else if ($('v-percorso').hidden) document.querySelector('nav [data-v=percorso]').click(); else window.Capacitor.Plugins.App.exitApp(); });
+
+// ---- cartina del percorso di una linea. Il motore e' Leaflet 1.9.4 (BSD-2, in vendor/); lo sfondo e' di OpenStreetMap e si carica solo con la rete.
+// Il tracciato e' quello pubblicato dall'azienda (dati/tracciati-N.json, preparati ogni notte); dove manca si uniscono le fermate. Sempre indicativo.
+const TRAC = new Map(), CA = { m: null, oss: null, io: null, cerchio: null, lim: null }; let LF = null;
+const parteT = n => { let h = 0; for (const b of new TextEncoder().encode(n)) h += b; return h % 8; };
+const tracciatiDi = (n, z) => { const k = (z ? z + '-' : '') + 'tracciati-' + parteT(n); if (!TRAC.has(k)) TRAC.set(k, (leggiJ ? leggiJ('dati/' + k + '.json') : Promise.reject()).catch(() => ({}))); return TRAC.get(k).then(d => d[n] || []); };
+const polilinea = s => { const o = []; let i = 0, la = 0, lo = 0; while (i < s.length) { for (let k = 0; k < 2; k++) { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); const d = r & 1 ? ~(r >> 1) : r >> 1; if (k) lo += d; else la += d; } o.push([la / 1e5, lo / 1e5]); } return o; };
+// quanto un tracciato segue le fermate, nell'ordine: a ogni fermata il punto del tracciato piu' vicino, senza mai tornare indietro (anche sulle linee
+// circolari, dove il tracciato ripassa dalle stesse strade). Restituisce la distanza media in metri, le fermate lontane e i punti trovati
+function segue(pl, st) {
+  const c = Math.cos(st[0][0] * Math.PI / 180) * 111320, X = pl.map(p => p[1] * c), Y = pl.map(p => p[0] * 110540), n = pl.length, K = st.length;
+  let prima = new Float64Array(n); const dietro = [], D = [], T = [];
+  for (let k = 0; k < K; k++) {
+    const x = st[k][1] * c, y = st[k][0] * 110540, ora = new Float64Array(n), da = new Int32Array(n), d = new Float32Array(n), t = new Float32Array(n); let m = Infinity, im = 1;
+    for (let i = 1; i < n; i++) {
+      const ax = X[i - 1], ay = Y[i - 1], dx = X[i] - ax, dy = Y[i] - ay, l2 = dx * dx + dy * dy, u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0; d[i] = Math.hypot(x - ax - u * dx, y - ay - u * dy); t[i] = u;
+      if (k && prima[i] < m) { m = prima[i]; im = i; } ora[i] = Math.min(d[i], 400) + (k ? m : 0); da[i] = im;
+    }
+    dietro.push(da); D.push(d); T.push(t); prima = ora;
+  }
+  let i = 1; for (let j = 2; j < n; j++) if (prima[j] < prima[i]) i = j;
+  const pos = new Array(K); let tot = 0, lontane = 0;
+  for (let k = K - 1; k >= 0; k--) { pos[k] = [D[k][i], i, T[k][i]]; tot += D[k][i]; if (D[k][i] > 120) lontane++; i = dietro[k][i]; }
+  // due fermate sullo stesso tratto: restano in ordine anche dentro il tratto
+  for (let k = 1; k < K; k++) if (pos[k][1] === pos[k - 1][1] && pos[k][2] < pos[k - 1][2]) pos[k][2] = pos[k - 1][2];
+  return { media: tot / K, lontane, pos };
+}
+// fra i tracciati della linea, quello che segue meglio le fermate del percorso scelto, tagliato fra la prima e l'ultima fermata
+function tracciato(lista, st) {
+  let meglio = null;
+  for (const e of lista) { let pl; try { pl = polilinea(e); } catch { continue; } if (pl.length < 2) continue; const r = segue(pl, st); if (r.media <= 55 && r.lontane <= st.length * .15 && (!meglio || r.media < meglio.r.media)) meglio = { pl, r }; }
+  if (!meglio) return null;
+  const { pl, r } = meglio, a = r.pos[0], b = r.pos.at(-1), tra = (q) => { const p = pl[q[1] - 1], w = pl[q[1]]; return [p[0] + (w[0] - p[0]) * q[2], p[1] + (w[1] - p[1]) * q[2]]; };
+  return b[1] > a[1] || (b[1] === a[1] && b[2] > a[2]) ? [tra(a), ...pl.slice(a[1], b[1]), tra(b)] : pl;
+}
+let attesaLF = null;
+const caricaLeaflet = () => attesaLF || (attesaLF = Promise.all([
+  new Promise((ok, no) => { const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'vendor/leaflet.css'; c.onload = ok; c.onerror = no; document.head.append(c); }),
+  new Promise((ok, no) => { const j = document.createElement('script'); j.src = 'vendor/leaflet.js'; j.onload = () => window.L?.map ? ok() : no(); j.onerror = no; document.head.append(j); })
+]).then(() => (LF = window.L)).catch(e => { attesaLF = null; throw e; }));
+const fermaIo = () => { if (CA.oss != null) navigator.geolocation.clearWatch(CA.oss); CA.oss = null; CA.io?.remove(); CA.cerchio?.remove(); CA.io = CA.cerchio = null; $('ca-io').setAttribute('aria-pressed', 'false'); };
+$('cartina').addEventListener('close', () => { fermaIo(); CA.m?.remove(); CA.m = null; });
+$('ca-x').onclick = () => $('cartina').close();
+$('ca-tutta').onclick = () => { if (CA.m && CA.lim) CA.m.fitBounds(CA.lim, { padding: [26, 26] }); };
+$('ca-io').onclick = () => {
+  if (CA.oss != null) return fermaIo(); if (!CA.m) return;
+  const no = () => { fermaIo(); $('ca-n').insertAdjacentHTML('afterbegin', `<b>${L('Posizione non disponibile: consenti l’accesso alla posizione.')}</b> `); };
+  if (!navigator.geolocation) return no(); $('ca-io').setAttribute('aria-pressed', 'true'); let primo = true;
+  CA.oss = navigator.geolocation.watchPosition(p => {
+    if (!CA.m) return; const q = [p.coords.latitude, p.coords.longitude], r = Math.min(p.coords.accuracy || 30, 2000);
+    if (!CA.io) { CA.cerchio = LF.circle(q, { radius: r, color: '#0b63ce', weight: 1, fillOpacity: .12, interactive: false }).addTo(CA.m); CA.io = LF.circleMarker(q, { radius: 9, color: '#fff', weight: 3, fillColor: '#0b63ce', fillOpacity: 1 }).addTo(CA.m).bindPopup(esc(L('Io sono qui'))); }
+    else { CA.io.setLatLng(q); CA.cerchio.setLatLng(q).setRadius(r); }
+    if (primo) { primo = false; CA.m.setView(q, Math.max(CA.m.getZoom(), 16)); }
+  }, no, { enableHighAccuracy: true, maximumAge: 5000, timeout: 25000 });
+};
+async function cartina(n, zona, t, x, orari) {
+  const D = $('cartina'), N = $('ca-n'), col = colore(t).split(';')[0], ult = x.punti.length - 1;
+  $('ca-t').innerHTML = `<span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span>`; $('ca-s').textContent = `${testo(x.fermate[0])} → ${testo(x.fermate[ult])}`; N.textContent = L('Carico la cartina…');
+  if (!D.open) D.showModal();
+  let lista = [];
+  try { [, lista] = await Promise.all([caricaLeaflet(), tracciatiDi(n, zona)]); } catch { N.textContent = L('Non riesco a caricare la cartina.'); return; }
+  if (!D.open) return; fermaIo(); CA.m?.remove();
+  const m = CA.m = LF.map('ca-m', { zoomControl: true, attributionControl: true, zoomSnap: .5 }); m.attributionControl.setPrefix('<a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>');
+  // tessere di OpenStreetMap: indirizzo unico, attribuzione visibile, nessuna tessera messa da parte o scaricata in anticipo
+  if (vivo) LF.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' }).addTo(m);
+  const vero = tracciato(lista, x.punti), via = vero || x.punti;
+  LF.polyline(via, { color: '#24121a', weight: 9, opacity: .85, interactive: false }).addTo(m); LF.polyline(via, { color: col, weight: 5, opacity: 1, dashArray: vero ? null : '3 11', interactive: false }).addTo(m);
+  // frecce del senso di marcia lungo il percorso
+  { const k = Math.PI / 180, mt = (a, b) => Math.hypot((b[0] - a[0]) * 110540, (b[1] - a[1]) * 111320 * Math.cos(a[0] * k)); let tot = 0; for (let i = 1; i < via.length; i++) tot += mt(via[i - 1], via[i]);
+    const ogni = Math.max(350, tot / 16); let fatto = ogni / 2, corso = 0;
+    for (let i = 1; i < via.length; i++) { const a = via[i - 1], b = via[i], l = mt(a, b); while (l > 0 && corso + l >= fatto) { const f = (fatto - corso) / l, g = Math.atan2((b[1] - a[1]) * Math.cos(a[0] * k), b[0] - a[0]) / k; LF.marker([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], { icon: LF.divIcon({ className: 'ca-v', html: `<i style="transform:rotate(${g.toFixed(0)}deg)"></i>`, iconSize: [18, 16] }), interactive: false, keyboard: false }).addTo(m); fatto += ogni; } corso += l; } }
+  x.punti.forEach((p, k) => {
+    const capo = k === 0 || k === ult, nm = testo(x.fermate[k]);
+    LF.marker(p, { icon: LF.divIcon(capo ? { className: 'ca-c', html: k ? '■' : '▶', iconSize: [26, 26] } : { className: 'ca-f', html: '', iconSize: [14, 14] }), title: nm, alt: nm, keyboard: true, zIndexOffset: capo ? 500 : 0 })
+      .bindPopup(`<strong translate="no">${esc(nm)}</strong><br>${orari ? `<span dir="ltr">${hm(orari[k])}</span> · ` : ''}${esc(L('Fermata {a} di {b}', { a: k + 1, b: ult + 1 }))}${capo ? '<br>' + esc(L(k ? 'Capolinea di arrivo' : 'Capolinea di partenza')) : ''}`).addTo(m);
+  });
+  m.getContainer().style.setProperty('--ente', col);
+  CA.lim = LF.latLngBounds(via.concat(x.punti)); m.fitBounds(CA.lim, { padding: [26, 26] });
+  N.innerHTML = `<b>${L('Percorso indicativo')}</b>: ${L('può cambiare per deviazioni o lavori. Fa fede quello indicato dall’azienda.')} ${L(vero ? 'Tracciato pubblicato dall’azienda.' : 'Tracciato non disponibile: le fermate sono unite in linea retta.')}${vivo ? '' : ' ' + L('Senza connessione si vedono solo la linea e le fermate.')}`;
+  setTimeout(() => CA.m === m && m.invalidateSize(), 250);
+}
 
 // mappa da toccare, disegnata con le fermate e le linee: funziona senza rete e senza servizi esterni
 {
@@ -652,7 +741,7 @@ const rtMin = s => { const m = /(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d)
 const rtQuando = (g, m) => { const [y, mo, d] = g.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, d, 0, m)).toISOString().slice(0, 16); }, rtNome = s => norm(s.replace(/^Stazione\s+/i, ''));
 async function rtLeggi(nuovo) {
   if (!rtBlocchi || nuovo || Date.now() - rtLetto > 55000) {
-    const x = await fetch('https://proxy.busone.app/trenitalia/siri-et.xml', { headers: { 'X-BusOne-Client': 'Muoviamoci in coincidenza, app gratuita (github.com/SviluppoItaliaDigitale/castelli-in-bus)', 'X-BusOne-Use': 'personal' }, signal: AbortSignal.timeout(15000) });
+    const x = await fetch('https://proxy.busone.app/trenitalia/siri-et.xml', { headers: { 'X-BusOne-Client': 'Italia mobilita, app gratuita (github.com/SviluppoItaliaDigitale/castelli-in-bus)', 'X-BusOne-Use': 'personal' }, signal: AbortSignal.timeout(15000) });
     if (!x.ok) return false; rtBlocchi = (await x.text()).split('<EstimatedVehicleJourney>'); rtLetto = Date.now();
   }
   return true;
@@ -687,7 +776,8 @@ setInterval(() => { if (Date.now() < rtFino && document.visibilityState === 'vis
 
 // ---- zone d'Italia, percorso in auto, isole, scorciatoie
 let CARB = null, AGG = null, RFI = {}, ZONE_C = {}, leggiJ = null, zonaV = '', strada = null; const zoneLette = new Set();
-const zonaDi = l => l ? ZONE_C[Math.round(l[2] * 4) + ',' + Math.round(l[3] * 4)] || '' : '';
+// quale pacchetto di orari serve un punto: prima le celle piccole dei confini fra regioni (chiave "+"), poi quelle di un quarto di grado
+const zonaDi = l => { if (!l) return ''; const f = ZONE_C['+']?.[Math.round(l[2] * 20) + ',' + Math.round(l[3] * 20)]; return f !== undefined ? f : ZONE_C[Math.round(l[2] * 4) + ',' + Math.round(l[3] * 4)] || ''; };
 // «milano duomo»: il nome di una città fuori dal Lazio basta per leggere le fermate della sua zona
 let nomiZone = null;
 function zonePerNome(q) {
@@ -852,14 +942,27 @@ const ZONA = {
   pin: ['Via Francesco De Pinedo', [41.7894, 12.2489], '', 'Linate'], sto: ['Via Mario Stoppani', [41.7896, 12.2491], '', 'Linate'], lin: ['Largo Linate', [41.7905, 12.2495], '', 'Linate'],
   pos: ['Centro Poste Italiane', [41.7879, 12.263], 'PR19, Poste Italiane', 'PR17 e PR18'], hil: ['Via Arturo Ferrarin', [41.7914, 12.2555], 'Parcheggio Terminal Scoperto, PR10', 'Parcheggio Terminal Scoperto, PR8'], mus: ['Via Alessandro Guidoni', [41.7871, 12.2542], '', 'Museo delle Navi'],
   car: ['Cargo City, piazzale Caduti Italiani in Bosnia', [41.8014, 12.2723], '', 'Cargo City'], spe: ['Cargo City, Edificio Spedizionieri, via Mario Castoldi', [41.7997, 12.2718], '', 'Cargo City'], ser: ['Cargo City, Edificio Servizi Comuni, via Mario Castoldi', [41.8015, 12.2726], '', 'Cargo City'], zar: ['Via Antonio Zara', [41.7969, 12.2751], '', 'Via Zara'], hgi: ['Via Vittorio Bragadin', [41.8001, 12.2733], '', 'Hilton Garden Inn'],
+  v5: ['Via Furio Lauri, Varco 5', [41.78883, 12.26549], '', 'PR17 e PR18'],
   arti: ['Viale delle Arti 123, Fiumicino', null], port: ['Via Portuense 2400, Fiumicino', null],
   mam: ['Via Mario Mameli', [41.79646, 12.58871], 'P6'], gen: ['Via Appia Nuova 1651, Aviazione Generale', [41.79737, 12.59137], '']
 };
 // [nome, zona, dettaglio, anno della fonte se vecchia]
 const AZIENDE = {
-  fco: [['ADR, Aeroporti di Roma', 'rac', 'n. 1'], ['ADR Infrastrutture', 'schio'], ['Airport Cleaning', 'rac', 'n. 1', 2022], ['Aegean Airlines', 'tu2'], ['Agenzia delle Dogane', 't3'], ['Aeroservizi', 'spe', 'uffici 8B, 9B'], ['Air Canada', 'tu1', 'stanza 535'], ['Air Consult', 'tu1', 'piano 4, stanza 404', 2015], ['Air France, biglietteria', 't3'], ['Air Serbia', 'tu2'], ['ALHA Airport', 'car', '', 2020], ['Asiana Airlines', 'tu1', 'stanza 617'], ['ASM Import', 'spe'], ['Atitech, ricezione materiali', 'schio'], ['Aviapartner', 'arti'], ['Aviation Services', 'tu2', 'stanza 536'], ['BAS', 'spe', '', 2015], ['BCUBE, Fiumicino Logistica Europa', 'car', '', 2020], ['BDS 69', 'spe', 'stanza 133'], ['Carabinieri', 'lin'], ['Cathay Pacific', 'tu2'], ['CFC Management', 'tu1'], ['Chiesa Santa Maria degli Angeli', 'lin', 'Via Fratelli Wright'], ['Croatia Airlines', 'tu2', 'stanza 518'], ['CSP Cargo', 'spe', 'stanza 18, 19B'], ['Delta Air Lines, biglietteria', 't3'], ['ENAC, Direzione Lazio', 'tu1'], ['ENAV', 'tu1'], ['Expeditors', 'arti'], ['FedEx', 'port', '', 2015], ['GH Aircraft Cleaning', 'arti', '', 2015], ['Guardia di Finanza', 'zar'], ['Hilton Rome Airport', 'hil'], ['Hilton Garden Inn', 'hgi'], ['IFSC, Italian Flight Safety Committee', 'tu1', 'stanza 501'], ['I-SEC Italia', 'tu1', 'stanza 537', 2015], ['ITA Airways', 'nas', 'n. 2, Palazzina Alfa'], ['ITR Handling', 'tu1', 'stanza 637', 2015], ['Korean Air', 'tu1', 'stanza 628'], ['LSG Sky Chefs, Gate Gourmet', 'seg', 'n. 1', 2020], ['Museo delle Navi', 'mus'], ['NAYAK Aircraft Services', 'pin', 'Edificio 33A'], ['PIF, Posto di controllo frontaliero', 'car'], ['Polizia di Stato', 'lin'], ['Polizia Ferroviaria', 'fs'], ['Polizia Locale Fiumicino', 'tu1'], ['Poste Italiane, centro di smistamento', 'pos'], ['RAI, Rifornimenti Aeroporti Italiani', 'pin', 'n. 56', 2015], ['SACID', 'ser', 'piano 2, ingresso ovest'], ['Servizio Fitosanitario', 'ser', 'piano 1, stanze 85, 86'], ['Singapore Airlines', 'tu2', 'piano 5'], ['Skytanking', 'pin', 'n. 44', 2015], ['Swissport', 'schio', 'Palazzina Bravo'], ['United Airlines', 'tu2'], ['USMAF, Sanità aerea', 'sto', 'n. 20'], ['Vigili del Fuoco', 'lin'], ['Worldair', 'spe', 'stanza 21B', 2015], ['Xpress', 'car', '', 2020]],
+  fco: [['ADR, Aeroporti di Roma', 'rac', 'n. 1'], ['ADR Infrastrutture', 'schio'], ['ADR, Ufficio Tesseramento (tesserino e patente aeroportuale)', 'tu1', 'piano 3'], ['ADR Tel', 'rac', 'n. 1'], ['Fiumicino Energia', 'rac', 'n. 1'], ['SASN', 'tu1'], ['PREVAER', 'tu1'], ['Carte d’Identità al volo', 't3'], ['Opera Romana Pellegrinaggi', 't3'], ['Airport Cleaning', 'rac', 'n. 1', 2022], ['Aegean Airlines', 'tu2'], ['Agenzia delle Dogane', 't3'], ['Aeroservizi', 'spe', 'uffici 8B, 9B'], ['Air Canada', 'tu1', 'stanza 535'], ['Air Consult', 'tu1', 'piano 4, stanza 404', 2015], ['Air France, biglietteria', 't3'], ['Air Serbia', 'tu2'], ['ALHA Airport', 'car', '', 2020], ['Asiana Airlines', 'tu1', 'stanza 617'], ['ASM Import', 'spe'], ['Atitech, ricezione materiali', 'schio'], ['Aviapartner', 'arti'], ['Aviation Services', 'tu2', 'stanza 536'], ['BAS', 'spe', '', 2015], ['BCUBE, Fiumicino Logistica Europa', 'car', '', 2020], ['BDS 69', 'spe', 'stanza 133'], ['Carabinieri', 'lin'], ['Cathay Pacific', 'tu2'], ['CFC Management', 'tu1'], ['Chiesa Santa Maria degli Angeli', 'lin', 'Via Fratelli Wright'], ['Croatia Airlines', 'tu2', 'stanza 518'], ['CSP Cargo', 'spe', 'stanza 18, 19B'], ['Delta Air Lines, biglietteria', 't3'], ['ENAC, Direzione Lazio', 'tu1'], ['ENAV', 'tu1'], ['Expeditors', 'arti'], ['FedEx', 'port', '', 2015], ['GH Aircraft Cleaning', 'arti', '', 2015], ['Guardia di Finanza', 'zar'], ['Hilton Rome Airport', 'hil'], ['Hilton Garden Inn', 'hgi'], ['IFSC, Italian Flight Safety Committee', 'tu1', 'stanza 501'], ['I-SEC Italia', 'tu1', 'stanza 537', 2015], ['ITA Airways', 'nas', 'n. 2, Palazzina Alfa'], ['ITR Handling', 'tu1', 'stanza 637', 2015], ['Korean Air', 'tu1', 'stanza 628'], ['LSG Sky Chefs, Gate Gourmet', 'seg', 'n. 1', 2020], ['Museo delle Navi', 'mus'], ['NAYAK Aircraft Services', 'pin', 'Edificio 33A'], ['PIF, Posto di controllo frontaliero', 'car'], ['Polizia di Stato', 'lin'], ['Polizia Ferroviaria', 'fs'], ['Polizia Locale Fiumicino', 'tu1'], ['Poste Italiane, centro di smistamento', 'pos'], ['RAI, Rifornimenti Aeroporti Italiani', 'pin', 'n. 56', 2015], ['SACID', 'ser', 'piano 2, ingresso ovest'], ['Servizio Fitosanitario', 'ser', 'piano 1, stanze 85, 86'], ['Singapore Airlines', 'tu2', 'piano 5'], ['Skytanking', 'pin', 'n. 44', 2015], ['Swissport', 'schio', 'Palazzina Bravo'], ['United Airlines', 'tu2'], ['USMAF, Sanità aerea', 'sto', 'n. 20'], ['Vigili del Fuoco', 'lin'], ['Worldair', 'spe', 'stanza 21B', 2015], ['Xpress', 'car', '', 2020]],
   cia: [['Argos VIP Private Handling', 'gen'], ['Avincis', 'mam'], ['Avis, Budget, Maggiore', 'mam', 'P12'], ['Europcar', 'mam', 'P8'], ['Hertz, Thrifty, Dollar', 'mam', 'P8'], ['Jetex', 'gen'], ['Locauto, Enterprise', 'mam', 'P8'], ['Sixt, Autovia', 'mam', 'P6']]
 };
+// edifici con un nome proprio: [nome, zona piu' vicina (da li' la fermata), dove, posizione se nota]. Si aggiunge solo cio' che ha una fonte:
+// i primi tre dalle stesse fonti delle aziende, gli altri da OpenStreetMap (ODbL) e da Overture Maps (CDLA Permissive 2.0, Apache 2.0), letti il 27 dicembre 2026;
+// la Torre Uffici 3 dal sito di ADR Ingegneria. I nomi di Google Maps non si copiano: per quelli c'e' il pulsante che apre Google Maps
+const EDIFICI = { fco: [['Palazzina Alfa', 'nas', 'Via Alberto Nassetti 2'], ['Palazzina Bravo', 'schio', 'Piazza Almerico da Schio, RPU'], ['Edificio 33A', 'pin', 'Via Francesco De Pinedo'],
+  ['Centro Addestramento, Training Academy (già Alitalia)', 'rac', 'Via Pier Paolo Racchetti', [41.78802, 12.25994]], ['ADR Security Training Center', 'schio', 'Piazza Almerico da Schio', [41.79057, 12.25997]],
+  ['Area Tecnica', 'schio', 'Piazza Almerico da Schio', [41.79102, 12.26023]], ['Varco 5', 'v5', 'Via Furio Lauri', [41.78883, 12.26549]], ['Centro Meccanizzazione Postale (CMP)', 'pos', 'Via Gino Cappannini', [41.78801, 12.263]],
+  ['Torre Uffici 3 (Open)', 'tu2', 'collegata al Parcheggio Multipiano A', [41.79336, 12.25581]],
+  ['Palazzina NPU e SIM', 'rac', '', [41.78772, 12.25936]], ['Terminal 5 (T5)', 'lin', '', [41.79093, 12.24671]], ['Edificio Cargo', 'car', 'Cargo City', [41.8023, 12.27187]], ['Centro Smistamento Cargo', 'car', 'Cargo City', [41.80281, 12.27163]],
+  ['Area Commerciale di Cargo City', 'ser', '', [41.8012, 12.27274]], ['Vertiporto di Pianabella', 'zar', '', [41.79562, 12.27427]], ['Parcheggio Multipiano A', 'tu2', '', [41.79318, 12.25492]], ['Parcheggio Multipiano B', 'tu2', '', [41.79412, 12.25377]],
+  ['Parcheggio Multipiano C', 'tu2', '', [41.79381, 12.25317]], ['Parcheggio Multipiano D', 'fs', '', [41.79399, 12.25217]], ['Air Rooms', 'tu2', '', [41.79482, 12.25295]], ['Polizia di Frontiera', 'sto', '', [41.7889, 12.2515]]], cia: [] };
+// luoghi di riferimento di un aeroporto: edifici e vie dove c'e' almeno un'azienda, piu' gli edifici con un nome proprio
+const luoghiScalo = k => [...[...new Set(AZIENDE[k].map(a => a[1]))].map(z => [ZONA[z][0], z, '']), ...EDIFICI[k]].sort((x, y) => x[0].localeCompare(y[0]));
 const norma = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const TS = 'Parcheggio Terminal Scoperto, PR10', APIEDI = ['tu1', 'tu2', 't3', 'fs', 'gen'];
 // da dove si parte: T terminal, P parcheggio Lunga Sosta, H Hilton e Cargo City. Restituisce le navette da prendere, in ordine
@@ -878,7 +981,7 @@ const fermaAz = (l, arrivo) => l[6] || (l[4] === 'Linea Parking' ? ZONA[l[5]][2]
 const aPiediDa = (s, z) => `<p>${L('a piedi')}, ${daUscita(s, ZONA[z][1])}</p>`;
 let azDa = 'T';
 // le aziende dentro gli aeroporti diventano mete della ricerca principale
-const luoghiAziende = () => Object.entries(AZIENDE).flatMap(([k, l]) => { const q = luoghi.find(x => x[0] === SCALI[k].da); return l.filter(([n, z]) => ZONA[z][1] && !['hgi', 'mus', 'zar', 'pos'].includes(z)).map(([n, z, d]) => { const x = [`${n} (${L(SCALI[k].t)})`, 'Azienda', q[2], q[3], consiglia('T', z)[0]?.[0], z, /P8|P12/.test(d) ? 'Parcheggio P8' : '']; indice(x, k === 'fco' ? 'fco fiumicino leonardo da vinci' : 'cia ciampino'); return x; }); });
+const luoghiAziende = () => Object.entries(AZIENDE).flatMap(([k, l]) => { const q = luoghi.find(x => x[0] === SCALI[k].da); return [...l, ...luoghiScalo(k).filter(x => !['t3', 'fs'].includes(x[1]))].filter(([n, z]) => ZONA[z][1] && !['hgi', 'mus', 'zar', 'pos'].includes(z)).map(([n, z, d]) => { const x = [`${n} (${L(SCALI[k].t)})`, 'Azienda', q[2], q[3], consiglia('T', z)[0]?.[0], z, /P8|P12/.test(d) ? 'Parcheggio P8' : '']; indice(x, k === 'fco' ? 'fco fiumicino leonardo da vinci' : 'cia ciampino'); return x; }); });
 // tutte le fermate delle navette come luoghi di partenza e di arrivo: [aeroporto, nome, linea, fermata, altre parole]
 const FERME = [
   ['fco', 'Terminal 1 partenze', '', 'Terminal 1 partenze', 't1 check in imbarchi'], ['fco', 'Terminal 1 arrivi', '', 'Terminal 1 arrivi', 't1'], ['fco', 'Terminal 3 partenze', '', 'Terminal 3 partenze', 't3 check in imbarchi'], ['fco', 'Terminal 3 arrivi', '', 'Terminal 3 arrivi', 't3 bus station stalli pullman'],
@@ -906,12 +1009,31 @@ function traNavette(da, a) {
   if (a[5]) { const c = consiglia(k, a[5]).map(x => a[6] ? [x[0], a[6]] : x); if (da[7] && c.length && s === SCALI.fco) p.push(`<p>${passoNav([c[0][0], c[0][0] === 'Airport Line' ? 'Terminal 3 arrivi' : da[7]], 'Sali a')}</p>`); p.push(c.length ? passiNav(c, a[5]) : aPiediDa(s, a[5])); } else if (a[7] && da[4] && s === SCALI.fco) p.push(da[4] === 'Linea Parking' || a[7] === 'Terminal 3 arrivi' ? `<p>${passoNav([da[4], a[7]])}</p>` : `<p>${passoNav([da[4], SCOPERTO])}</p><p>${passoNav(['Linea Parking', SCOPERTO], 'Sali a')}</p><p>${passoNav(['Linea Parking', a[7]])}</p>`); else if (a[4] && a[4] !== da[4]) p.push(avviso(L('Cambia navetta al Parcheggio Terminal Scoperto.')));
   return `<article class="p"><h3>${L('Consigliata')}</h3>${p.join('')}<p class="va">${L('Fermata consigliata in base alla posizione: verifica prima di partire.')}</p></article>`;
 }
+let azVista = 'az', azAperta = '';
 function elencoAziende() {
-  const s = SCALI[scalo], q = norma($('az-q')?.value.trim() || ''), l = AZIENDE[scalo].filter(a => norma([a[0], a[2] || '', ZONA[a[1]][0]].join(' ')).includes(q)).sort((x, y) => x[0].localeCompare(y[0]));
-  $('az-l').innerHTML = l.map(([n, z, d, y]) => {
-    const [w, p, , b] = ZONA[z], c = p ? consiglia(azDa, z).map(x => /P8|P12/.test(d) && scalo === 'cia' ? [x[0], 'Parcheggio P8'] : x) : [], alt = azDa === 'T' && c[0]?.[0] === 'Linea Parking' && b;
-    return `<li><strong translate="no">${n}</strong><p translate="no">${w}${d ? ', ' + d : ''}</p>${y ? `<p class="va">${L('indirizzo del {a}, da verificare', { a: y })}</p>` : ''}${!p ? `<p>${L('Fuori dall’aeroporto: le navette non ci arrivano.')}</p>` : `<p class="az-c">${L('Consigliata')}</p>${c.length ? passiNav(c, z) : aPiediDa(s, z)}${alt ? `<p class="az-c">${L('In alternativa')}</p><p>${passoNav(['Airport Line', b], 'Scendi a', z)}</p>` : ''}<div class="ar-l">${luogoG(p)}${luoghi.some(x => x[1] === 'Azienda' && x[0].startsWith(n + ' (')) ? `<button type="button" class="ar-t" data-fino="${esc(n)}">${L('Cerca un percorso fino a qui')}</button>` : ''}</div>`}</li>`;
-  }).join('') || `<li>${L('Nessun risultato')}</li>`;
+  const s = SCALI[scalo], q = norma($('az-q')?.value.trim() || ''), pq = q.split(/\s+/).filter(Boolean), ha = t => { t = norma(t); return pq.every(w => t.includes(w)); }, l = AZIENDE[scalo].filter(a => ha([a[0], a[2] || '', ZONA[a[1]][0]].join(' '))).sort((x, y) => x[0].localeCompare(y[0]));
+  const passi = (z, d) => ZONA[z][1] ? consiglia(azDa, z).map(x => /P8|P12/.test(d || '') && scalo === 'cia' ? [x[0], 'Parcheggio P8'] : x) : null;
+  // dove si scende: [navetta, fermata]; senza navetta, a piedi dal terminal o fuori dall'aeroporto
+  const scende = (z, d) => { const c = passi(z, d); return !c ? ['', L('Fuori dall’aeroporto')] : c.length ? c.at(-1) : ['', L('A piedi dal terminal')]; };
+  const dettaglio = ([n, z, d, y, qui]) => {
+    const [, p0, , b] = ZONA[z], p = qui || p0, c = passi(z, d) || [], alt = azDa === 'T' && c[0]?.[0] === 'Linea Parking' && b;
+    return `<div class="az-d">${y ? `<p class="va">${L('indirizzo del {a}, da verificare', { a: y })}</p>` : ''}${!p ? `<p>${L('Fuori dall’aeroporto: le navette non ci arrivano.')}</p>` : `<p class="az-c">${L('Consigliata')}</p>${c.length ? passiNav(c, qui ? '' : z) : `<p>${L('a piedi')}, ${daUscita(s, p)}</p>`}${alt ? `<p class="az-c">${L('In alternativa')}</p><p>${passoNav(['Airport Line', b], 'Scendi a', qui ? '' : z)}</p>` : ''}<div class="ar-l">${luogoG(p)}${luoghi.some(x => x[1] === 'Azienda' && x[0].startsWith(n + ' (')) ? `<button type="button" class="ar-t" data-fino="${esc(n)}">${L('Cerca un percorso fino a qui')}</button>` : ''}</div>`}</div>`;
+  };
+  const riga = a => { const [n, z, d] = a, [ln, f] = scende(z, d), ap = azAperta === n; return `<li><button type="button" class="az-r" data-az="${esc(n)}" aria-expanded="${ap}"><strong translate="no">${n}</strong><span translate="no">${ZONA[z][0]}${d ? ', ' + d : ''}</span><span class="az-f">${ln ? `<span class="t" translate="no" style="--ente:${COL[ln]}">${ln}</span> ` : ''}<b${ln ? ' translate="no"' : ''}>${f}</b></span></button>${ap ? dettaglio(a) : ''}</li>`; };
+  // edifici e vie: dove si scende e quali aziende ci sono dentro
+  const P = luoghiScalo(scalo).filter(a => ha([a[0], a[2], ZONA[a[1]][0]].join(' ')));
+  const dentro = ([n, z]) => AZIENDE[scalo].filter(x => x[1] === z && (n === ZONA[z][0] || (x[2] || '').includes(n))).map(x => x[0]);
+  const rigaL = a => { const [n, z, d] = a, [ln, f] = scende(z, ''), ap = azAperta === n, den = dentro(a); return `<li><button type="button" class="az-r" data-az="${esc(n)}" aria-expanded="${ap}"><strong translate="no">${n}</strong>${d ? `<span translate="no">${d}</span>` : ''}<span class="az-f">${ln ? `<span class="t" translate="no" style="--ente:${COL[ln]}">${ln}</span> ` : ''}<b${ln ? ' translate="no"' : ''}>${f}</b></span>${den.length ? `<span class="az-q">${L('Qui ci sono: {x}', { x: `<span translate="no">${den.join(', ')}</span>` })}</span>` : ''}</button>${ap ? dettaglio([n, z, '', undefined, a[3]]) : ''}</li>`; };
+  const titolo = (t, n) => `<li class="az-g"><h4>${t} <small>${n}</small></h4></li>`;
+  let h = l.map(riga).join('');
+  if (q) h = (P.length ? titolo(L('Edifici e vie'), P.length) + P.map(rigaL).join('') : '') + (l.length ? titolo(L('Aziende e uffici'), l.length) + h : '');
+  else if (azVista === 'ed') h = P.map(rigaL).join('');
+  else if (azVista === 'fe') { const g = new Map(); for (const a of l) { const k = scende(a[1], a[2]).join('|'); g.set(k, [...(g.get(k) || []), a]); }
+    h = [...g].sort((x, y) => !x[0].split('|')[0] - !y[0].split('|')[0] || x[0].localeCompare(y[0])).map(([k, v]) => { const [ln, f] = k.split('|'); return titolo(`${ln ? `<span class="t" translate="no" style="--ente:${COL[ln]}">${ln}</span> ` : ''}<span${ln ? ' translate="no"' : ''}>${f}</span>`, v.length) + v.map(riga).join(''); }).join(''); }
+  const scritto = $('az-q')?.value.trim() || '', fuori = scritto.length > 1 ? `<li class="az-gm"><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(scritto + ' ' + s.t)}">${L('Cerca «{x}» su Google Maps', { x: `<span translate="no">${esc(scritto)}</span>` })} ↗</a></li>` : '';
+  $('az-l').innerHTML = (h || `<li>${L('Nessun risultato')}</li>`) + fuori;
+  const V = $('az-v'); if (V) V.innerHTML = [['az', 'In ordine alfabetico'], ['fe', 'Per fermata'], ['ed', 'Edifici e vie']].map(([k, t]) => `<button type="button" data-azv="${k}" aria-pressed="${k === azVista}">${L(t)}</button>`).join('');
+  const N = $('az-n'); if (N) N.textContent = L('{n} aziende e uffici. Tocca un nome per le indicazioni.', { n: l.length });
   const D = $('az-da'); if (D) D.innerHTML = scalo === 'cia' ? '' : [['T', 'Dal Terminal'], ['P', 'Dal parcheggio Lunga Sosta'], ['H', 'Dall’Hilton e da Cargo City']].map(([k, t]) => `<button type="button" data-azda="${k}" aria-pressed="${k === azDa}">${L(t)}</button>`).join('');
 }
 document.addEventListener('input', e => { if (e.target.id === 'az-q') elencoAziende(); });
@@ -920,8 +1042,8 @@ function disegnaScalo() {
   $('scalo-s').innerHTML = AEROPORTI.map(x => `<option value="${x[0].toLowerCase()}"${x[0].toLowerCase() === scalo ? ' selected' : ''}>${esc(x[1])} (${x[0]})</option>`).join('');
   $('nav-fco').hidden = scalo !== 'fco';
   if (!s) { $('aer').innerHTML = altroScalo(); return mezziVicini(); }
-  $('aer').innerHTML = `<button type="button" class="ar-t" data-cerca="${s.da}">${L('Cerca un percorso da qui')}</button> <button type="button" class="ar-t" data-nav="1">${L('Navette')}</button>
-<details class="fo" id="aziende"><summary>${L('Aziende e uffici')}</summary><label for="az-q">${L('Cerca un’azienda o un ufficio')}</label><div class="az"><input id="az-q" type="search" autocomplete="off" placeholder="Swissport, ENAC, Cargo…"><button type="button" class="azz" data-azz="1">${L('Azzera')}</button></div><p class="va">${L('Fermata consigliata in base alla posizione: verifica prima di partire.')}</p>${scalo === 'fco' ? `<p><strong>${L('Da dove parti?')}</strong></p>` : ''}<div id="az-da"></div><ul class="ar" id="az-l"></ul></details>
+  $('aer').innerHTML = `<button type="button" class="ar-t" data-cerca="${s.da}">${L('Cerca un percorso da qui')}</button> <button type="button" class="ar-t" data-nav="1">${L('Navette')}</button> <button type="button" class="ar-t" data-azapri="1">${L('Aziende e uffici')} (${AZIENDE[scalo].length})</button>
+<details class="fo" id="aziende"><summary>${L('Aziende e uffici')} (${AZIENDE[scalo].length})</summary><label for="az-q">${L('Cerca un’azienda o un ufficio')}</label><div class="az"><input id="az-q" type="search" autocomplete="off" placeholder="Swissport, ENAC, Torre Uffici 2…"><button type="button" class="azz" data-azz="1">${L('Azzera')}</button></div><p class="va" id="az-n"></p><div class="filtri" role="group" id="az-v"></div>${scalo === 'fco' ? `<p style="margin-top:10px"><strong>${L('Da dove parti?')}</strong></p>` : ''}<div id="az-da"></div><p class="va" style="margin-top:10px">${L('Fermata consigliata in base alla posizione: verifica prima di partire.')}</p><ul class="ar" id="az-l"></ul></details>
 ${h(L('Bus diretti per Roma'))}<p>${L(s.stalli)} ${luogoG(s.mappa)}</p>${pullman(s)}
 ${h(L('Tutti gli stalli'))}<ul class="ar pz-s">${PIAZZALE[scalo].map(([n, ...z]) => `<li><span class="ar-s">${L('Stallo {n}', { n })}</span>${z.map(([c, d]) => { const u = [...s.altre.map(x => [x[0], x[3]]), ...s.bus.map(x => [x[0], x[8]]), ...s.locali.map(x => [x[0], x[4]])].find(x => x[0] === c)?.[1]; return `<p translate="no"><strong>${u ? `<a target="_blank" rel="noopener" href="${u}">${c} ↗</a>` : c}</strong> → ${d}</p>`; }).join('')}</li>`).join('')}</ul>
 ${h('Cotral, ' + L('Altri bus'))}<ul class="ar">${s.locali.map(loc).join('')}</ul>
@@ -958,11 +1080,14 @@ function mezziScalo() {
   mezzi([['treno', '', 'Trenitalia'], ...(scalo === 'fco' ? [['leonardo', '', 'Leonardo Express']] : []), ['pullman', '', 'Pullman'], ['cotral', '', 'Cotral'], ...(scalo === 'cia' ? [['atac', '', 'ATAC'], ['astral', '', 'Astral']] : []), ['navetta', '', 'ADR'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['sharing', '', 'Car sharing'], ...(scalo === 'fco' ? [['bici', '', L('Bicicletta')]] : [])]); scenari([SCALI[scalo].scena]);
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-scalo],[data-cerca],[data-nav],[data-azda],[data-fino],[data-azz],[data-luogo],[data-as],[data-st]'); if (!b) return;
+  const b = e.target.closest('[data-scalo],[data-cerca],[data-nav],[data-azda],[data-fino],[data-azz],[data-az],[data-azv],[data-azapri],[data-luogo],[data-as],[data-st]'); if (!b) return;
+  if (b.dataset.az) { azAperta = azAperta === b.dataset.az ? '' : b.dataset.az; return elencoAziende(); }
+  if (b.dataset.azv) { azVista = b.dataset.azv; return elencoAziende(); }
+  if (b.dataset.azapri) { const d = $('aziende'); d.open = true; return d.scrollIntoView({ block: 'start' }); }
   if (b.dataset.as) return scheda2(b.dataset.as);
   if (b.dataset.st) { stTab = b.dataset.st; disegnaStazione(); return void rtStazione().catch(() => {}); }
   if (b.dataset.luogo) { const l = luoghi.find(x => x[0] === b.dataset.n) || (scelta.sq?.[0] === b.dataset.n && scelta.sq); if (!l) return; const k = b.dataset.luogo; document.querySelector('nav [data-v=percorso]').click(); scegli(k, l); if (b.dataset.o) { $('m-p').click(); $('o').value = b.dataset.o; } if (b.dataset.verso) { const v = luoghi.find(x => x[0] === b.dataset.verso); if (v) scegli('a', v); } if (scelta.da && scelta.a && scelta.da[0] !== scelta.a[0]) cerca(); else { if (scelta.da?.[0] === scelta.a?.[0]) { scelta[k === 'da' ? 'a' : 'da'] = null; $(k === 'da' ? 'a' : 'da').value = ''; } $('ris').innerHTML = ''; trovati = []; $(k === 'da' ? 'a' : 'da').focus(); } return; }
-  if (b.dataset.azz) { $('az-q').value = ''; azDa = 'T'; return elencoAziende(); }
+  if (b.dataset.azz) { $('az-q').value = ''; azDa = 'T'; azAperta = ''; return elencoAziende(); }
   if (b.dataset.azda) { azDa = b.dataset.azda; return elencoAziende(); }
   if (b.dataset.fino) { const l = luoghi.find(x => x[1] === 'Azienda' && x[0].startsWith(b.dataset.fino + ' (')); document.querySelector('nav [data-v=percorso]').click(); scegli('a', l); if (scelta.da) cerca(); else { $('ris').innerHTML = ''; trovati = []; $('da').focus(); } return; }
   if (b.dataset.nav) return (scalo === 'fco' ? $('nav-fco') : $('aer').querySelector('.nav')).scrollIntoView();
@@ -1049,7 +1174,8 @@ leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 9e5);
     const leggi = f => B ? una(B + f) : una(f).catch(() => una(REMOTO + f)); leggiJ = leggi;
     const [l, g] = await Promise.all([leggi('luoghi.json'), leggi('dati/giorni.json')]);
     scioperi = await leggi('scioperi.json').catch(() => null); luoghi = l; luoghi.forEach(x => indice(x, /^Fiumicino( aeroporto)?,/.test(x[0]) ? 'fco aeroporto leonardo da vinci ' + (x[4] ? 'navetta' : '') : x[0].startsWith('Ciampino aeroporto') ? 'cia pastine' : '')); luoghi.push(...luoghiAziende(), ...luoghiNavette(), ...AEROPORTI.slice(2).map(x => { const l = [x[1] + ' aeroporto', 'Centri', x[2], x[3]]; indice(l, x[0].toLowerCase() + ' ' + x[7]); return l; })); giorni = g;
-    [ZONE_C, CARB, AGG] = await Promise.all([leggi('dati/zone.json').catch(() => ({})), leggi('carburanti.json').catch(() => null), leggi('dati/aggiornato.json').catch(() => null)]); leggi('aeroporti.json').then(x => { if (x?.ore) Object.assign(ORE, x.ore); }).catch(() => {}); leggi('rfi.json').then(x => { RFI = x || {}; }).catch(() => {});
+    [ZONE_C, CARB, AGG] = await Promise.all([leggi('dati/zone.json').catch(() => ({})), leggi('carburanti.json').catch(() => null), leggi('dati/aggiornato.json').catch(() => null)]);
+    { const ci = new Set(Object.values(ZONE_C).filter(x => typeof x === 'string')); $('lz').innerHTML = `<option value="">${esc(L('Lazio e linee nazionali'))}</option>` + [...Object.keys(NOMI_ZONE).filter(k => ci.has(k)), ...[...ci].filter(k => k && !NOMI_ZONE[k]).sort()].map(k => `<option value="${k}">${esc(NOMI_ZONE[k] || k)}</option>`).join(''); $('lz').closest('.camp').hidden = ci.size < 1; } leggi('aeroporti.json').then(x => { if (x?.ore) Object.assign(ORE, x.ore); }).catch(() => {}); leggi('rfi.json').then(x => { RFI = x || {}; }).catch(() => {});
     const d = new Date(), oggi = iso(d); $('g').min = giorni[0]; $('g').max = giorni.at(-1);
     $('g').value = giorni.includes(oggi) ? oggi : giorni[0]; $('o').value = hm(d.getHours() * 60 + d.getMinutes());
     lingua();

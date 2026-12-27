@@ -9,14 +9,18 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | Strumento | A cosa serve |
 |---|---|
 | `aggiorna.sh` | Mette in fila tutti i passi dell'aggiornamento notturno; se gli orari non tornano si ferma e resta online la versione di prima |
-| `scarica.py` | Scarica gli orari pubblici (Astral, Roma, Cotral, Trenitalia, Italo, FlixBus, BlaBlaCar Bus, navi, aziende delle altre città) |
+| `scarica.py` | Scarica gli orari pubblici (Astral, Roma, Cotral, Trenitalia, Italo, FlixBus, BlaBlaCar Bus, navi, aziende delle altre città, Punto di accesso nazionale) |
+| `netex.py` | Converte in GTFS i file NeTEx (profilo italiano, livello 1) del Punto di accesso nazionale: fermate, linee, corse e giorni di servizio |
+| `air_campania.py` | Corregge i giorni di servizio di AIR Campania con i quadri orari PDF dell'azienda (corse scolastiche, vacanze, vigilie) |
+| `calendario_campania.json` | Calendario scolastico della Campania, feste e riduzioni serali di AIR: da aggiornare a mano |
+| `tracciati.py` | Prepara i tracciati delle linee per la cartina dai file delle aziende, alleggeriti e divisi in otto file per zona |
 | `fonti.json` | Elenco delle fonti degli orari locali, zona per zona: da dove si scaricano, in che ordine si leggono, come si chiamano nell'app |
 | `giorni_utili.py` | Dice da quale giorno e per quanti giorni gli orari sono completi |
-| `prepara_gtfs.py` | Unisce gli orari in un archivio solo: il Lazio, oppure una delle nove zone d'Italia; toglie le corse che due fonti pubblicano uguali |
+| `prepara_gtfs.py` | Unisce gli orari in un archivio solo: il Lazio, oppure una delle dieci zone d'Italia; toglie le corse che due fonti pubblicano uguali; raccoglie i tracciati delle linee |
 | `genera_orari.mjs` | Trasforma l'archivio nei file compatti che l'app legge (usa minotor) |
 | `posti.py` | Rilegge scuole, luoghi pubblici, frazioni e città da OpenStreetMap e Overture Maps |
 | `luoghi.py` | Prepara l'elenco dei luoghi che si possono cercare nell'app |
-| `zone.py` | Prepara le fermate di ogni zona d'Italia, segna le stazioni dei treni e scrive la griglia che dice quale zona serve un punto |
+| `zone.py` | Prepara le fermate di ogni zona d'Italia, segna le stazioni dei treni e scrive la griglia che dice quale zona serve un punto: celle di un quarto di grado, più le celle piccole dei confini fra regioni; vince la zona con più passaggi alle fermate |
 | `tabelloni.py` | Collega ogni stazione al suo tabellone ufficiale di RFI (legge solo l'elenco delle stazioni) |
 | `carburanti.py` | Legge i prezzi medi dei carburanti dal Ministero delle Imprese e del Made in Italy |
 | `aeroporti.py` | Rilegge le partenze dei bus per Roma dai siti di Rome Airport Bus e SIT Bus Shuttle |
@@ -30,7 +34,9 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | Capacitor (core, android, cli) | App Android | npm, capacitorjs.com | MIT | 8.5.3 |
 | @capacitor/app | Tasto indietro nell'app Android | npm | MIT | 8.1.3 |
 | overturemaps | Scarica i luoghi di Overture Maps | pip, overturemaps.org | MIT | 2.2.0 |
-| shapely | Dice in quale comune cade un punto | pip | BSD 3-Clause | 2.2.0 |
+| shapely | Dice in quale comune cade un punto; alleggerisce i tracciati delle linee | pip | BSD 3-Clause | 2.2.0 |
+| pdfplumber | Legge i quadri orari PDF di AIR Campania | pip, github.com/jsvine/pdfplumber | MIT | 0.11.11 |
+| Leaflet | Cartina del percorso delle linee, nell'app | npm, leafletjs.com | BSD 2-Clause | 1.9.4, file in `www/vendor` |
 | Archivo | Carattere dell'app | github.com/Omnibus-Type/Archivo | SIL Open Font License 1.1 | file in `www/vendor` |
 | actions/checkout, setup-node, cache, upload-pages-artifact, deploy-pages | Passi del lavoro notturno su GitHub | github.com/actions | MIT | fissate allo SHA in `orari.yml` |
 
@@ -44,4 +50,13 @@ Sono installati solo nel progetto, con la versione esatta, senza aggiornamento a
 | Open-Meteo | Meteo nel disegno e avviso di maltempo | CC BY 4.0, sempre le stesse zone |
 | BusOne, `proxy.busone.app/trenitalia/siri-et.xml` | Binario e ritardo dei treni Trenitalia, nei percorsi e nel tabellone delle stazioni | gratis per privati ed enti senza scopo di lucro, solo usi non commerciali, con attribuzione; le altre organizzazioni devono chiedere il consenso scritto |
 | routing.openstreetmap.de (FOSSGIS) | Strada in auto, solo se la chiedi | partenza e arrivo vengono inviati al servizio |
+| tile.openstreetmap.org | Sfondo della cartina delle linee, solo quando la apri | © OpenStreetMap contributors (ODbL); regole d'uso delle tessere: indirizzo unico, attribuzione visibile, niente tessere scaricate in anticipo o tenute da parte; l'app Android si presenta come «ItaliaMobilita» |
 | RFI, Viaggiatreno, siti degli aeroporti e delle compagnie, Google Voli | Si aprono come collegamenti | l'app non copia i loro dati |
+
+## Siti che il lavoro notturno legge
+
+| Sito | Per cosa | Come |
+|---|---|---|
+| Punto di accesso nazionale, `www.cciss.it/nap` | Orari NeTEx di Regioni e aziende (elenco in `fonti.json`, voce `nap`) | un file al secondo; si ferma dopo quattro errori di fila |
+| `aircampania.it/linee-e-orari` | Quadri orari PDF di AIR Campania, per correggere il calendario | la pagina una volta per notte; i PDF una volta sola, uno al secondo |
+

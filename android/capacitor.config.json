@@ -1,6 +1,7 @@
 {
-  "appId": "it.alessandrocuollo.incoincidenza",
-  "appName": "In coincidenza",
+  "appId": "it.alessandrocuollo.italiamobilita",
+  "appName": "Italia mobilità",
   "webDir": "www",
-  "loggingBehavior": "debug"
+  "loggingBehavior": "debug",
+  "appendUserAgent": "ItaliaMobilita/1.0 (app gratuita; github.com/SviluppoItaliaDigitale/castelli-in-bus)"
 }

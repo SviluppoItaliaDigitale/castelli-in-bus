@@ -4,7 +4,7 @@ Se una pagina cambia forma o i numeri non tornano, per quella compagnia restano 
 import datetime as dt, html, json, os, re, sys, urllib.request
 U = sys.argv[1]; prima = json.load(open(U)) if os.path.exists(U) else {'ore': {}, 'letto': {}}
 def pagina(u):
-    h = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'muoviamoci-in-coincidenza (aggiornamento orari, uso non commerciale)'}), timeout=40).read().decode('utf8', 'ignore')
+    h = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'italia-mobilita (aggiornamento orari, uso non commerciale)'}), timeout=40).read().decode('utf8', 'ignore')
     h = re.sub(r'(?s)<(script|style)[^>]*>.*?</\1>', ' ', h); h = re.sub(r'<(br|/p|/div|/tr|/h\d|/li|/td|/th)[^>]*>', '\n', h)
     return [re.sub(r'\s+', ' ', x).strip() for x in html.unescape(re.sub(r'<[^>]+>', ' ', h)).split('\n') if x.strip()]
 ora = lambda x: (lambda m: f'{int(m[1]):02d}:{m[2]}' if m and int(m[1]) < 24 and int(m[2]) < 60 else None)(re.fullmatch(r'(\d{1,2})[.:\-](\d\d)', x.strip()))

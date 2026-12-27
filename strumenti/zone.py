@@ -1,26 +1,49 @@
 #!/usr/bin/env python3
 """Per ogni zona d'Italia prepara l'elenco delle fermate locali (luoghi-ZONA.json) e la griglia che dice quale zona serve un punto (zone.json).
 Ogni fermata e' [nome, azienda, latitudine, longitudine]; un quinto valore, 1, segna le stazioni dove fermano i treni.
+La griglia ha celle di un quarto di grado: vince la zona con piu' passaggi alle fermate (contare le fermate non basta:
+a Isernia quelle di una linea che arriva da Napoli sono piu' numerose di quelle dei bus del Molise). Sui confini fra regioni una cella cosi' grande toglie
+i mezzi locali alla citta' che ha meno fermate (Isernia, Carrara): sotto la chiave "+" ci sono le celle di un ventesimo di grado
+che vanno a una zona diversa da quella della cella grande. L'app guarda prima queste, poi la cella grande.
 Uso: zone.py cartella_di_lavoro cartella_di_uscita"""
-import collections, csv, io, json, os, sys, zipfile
-D, U = sys.argv[1:3]; celle = collections.defaultdict(collections.Counter); cella = lambda la, lo: f'{round(la * 4)},{round(lo * 4)}'
+import collections, csv, io, json, math, os, sys, zipfile
+D, U = sys.argv[1:3]; celle = collections.defaultdict(collections.Counter); fini = collections.defaultdict(collections.Counter)
+giu = lambda v: math.floor(v + .5)  # come Math.round di JavaScript
+cella = lambda la, lo: f'{giu(la * 4)},{giu(lo * 4)}'
+def conta(la, lo, k, n): celle[cella(la, lo)][k] += n; fini[giu(la * 20), giu(lo * 20)][k] += n
 def fermate(f, ok):
     z = zipfile.ZipFile(f); L = lambda n: csv.reader(io.TextIOWrapper(z.open(n), 'utf-8'))
-    treni = {r[0] for r in list(L('routes.txt'))[1:] if r[4] == '2'}; corse = {t[2] for t in L('trips.txt') if t[0] in treni}; usate, ferro = set(), set()
+    treni = {r[0] for r in list(L('routes.txt'))[1:] if r[4] == '2'}; corse = {t[2] for t in L('trips.txt') if t[0] in treni}; usate, ferro = collections.Counter(), set()
     for x in L('stop_times.txt'):
         if ok(x[3]):
-            usate.add(x[3])
+            usate[x[3]] += 1
             if x[0] in corse: ferro.add(x[3])
-    return sorted((x for x in list(L('stops.txt'))[1:] if x[0] in usate), key=lambda x: x[0] not in ferro), ferro
-for x in fermate(f'{D}/unito.zip', lambda i: i[0] in 'ARCF')[0]: celle[cella(float(x[2]), float(x[3]))][''] += 1
+    return sorted((x for x in list(L('stops.txt'))[1:] if x[0] in usate), key=lambda x: x[0] not in ferro), ferro, usate
+tutte, _, passaggi = fermate(f'{D}/unito.zip', lambda i: i[0] in 'ARCF')
+for x in tutte: conta(float(x[2]), float(x[3]), '', passaggi[x[0]])
 for k in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonti.json'), encoding='utf8'))['zone']:
     f = f'{D}/zona-{k}.zip'
     if not os.path.exists(f): continue
     E = json.load(open(f + '.etichette.json')); g = {}; out = []
-    tutte, ferro = fermate(f, lambda i: i[0] == 'Z')
+    tutte, ferro, passaggi = fermate(f, lambda i: i[0] == 'Z')
     for i, n, la, lo in tutte:
-        la, lo = float(la), float(lo); celle[cella(la, lo)][k] += 1; e = E.get(i.split(':')[0] + ':') or 'bus'; n = ' '.join(n.split())
+        la, lo = float(la), float(lo); conta(la, lo, k, passaggi[i]); e = E.get(i.split(':')[0] + ':') or 'bus'; n = ' '.join(n.split())
         if len(n) < 2 or any(abs(a - la) + abs(b - lo) < .004 for a, b in g.get((n, e), [])): continue
         g.setdefault((n, e), []).append((la, lo)); out.append([n, e, round(la, 5), round(lo, 5)] + ([1] if i in ferro else []))
     json.dump(out, open(f'{U}/luoghi-{k}.json', 'w'), ensure_ascii=False, separators=(',', ':')); print(k, len(out), 'fermate,', sum(len(x) > 4 for x in out), 'stazioni')
-json.dump({c: v.most_common(1)[0][0] for c, v in celle.items() if v.most_common(1)[0][0]}, open(f'{U}/dati/zone.json', 'w'), separators=(',', ':'))
+G = {c: v.most_common(1)[0][0] for c, v in celle.items()}; piu = {}
+# una cella piccola si scrive solo se la sua zona non e' quella di tutte le celle grandi che tocca
+serve = lambda i, j, w: any(G.get(cella(i / 20 + a, j / 20 + b), '') != w for a in (-.0245, 0, .0245) for b in (-.0245, 0, .0245))
+vicine = collections.defaultdict(collections.Counter)
+for (i, j), v in fini.items():
+    w = v.most_common(1)[0][0]
+    if serve(i, j, w): piu[f'{i},{j}'] = w
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            if (i + a, j + b) not in fini: vicine[i + a, j + b].update(v)
+# le celle piccole senza fermate prendono la zona delle celle accanto
+for (i, j), v in vicine.items():
+    w = v.most_common(1)[0][0]
+    if serve(i, j, w): piu[f'{i},{j}'] = w
+griglia = {c: w for c, w in G.items() if w}; print('griglia:', len(griglia), 'celle grandi,', len(piu), 'celle piccole di confine'); griglia['+'] = piu
+json.dump(griglia, open(f'{U}/dati/zone.json', 'w'), separators=(',', ':'))

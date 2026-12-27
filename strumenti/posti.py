@@ -22,7 +22,7 @@ for n, q in Q.items():
     for i in range(9):
         h = ['https://overpass-api.de', 'https://overpass.private.coffee', 'https://overpass.kumi.systems'][i % 3]
         try:
-            r = json.load(urllib.request.urlopen(urllib.request.Request(h + '/api/interpreter', d, {'User-Agent': 'muoviamoci-in-coincidenza (aggiornamento giornaliero, uso non commerciale)'}), timeout=200))['elements']
+            r = json.load(urllib.request.urlopen(urllib.request.Request(h + '/api/interpreter', d, {'User-Agent': 'italia-mobilita (aggiornamento giornaliero, uso non commerciale)'}), timeout=200))['elements']
             if len(r) < 300: raise ValueError('risposta troppo corta')
             osm[n] = r; print(n, len(r), flush=True); break
         except Exception as e: print(n, h, e, flush=True); time.sleep(20)
