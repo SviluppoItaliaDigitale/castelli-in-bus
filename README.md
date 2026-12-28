@@ -73,6 +73,25 @@ Che cosa non può fare da sola è scritto più sotto, in «Da aggiornare a mano�
 - Nella notte del cambio (ultima domenica di marzo e di ottobre) un'ora non esiste o si ripete: per i viaggi fra l'1 e le 4 l'app avvisa che gli orari fra le 2 e le 3 possono non valere.
 - Gli script della notte calcolano il giorno con il fuso `Europe/Rome`; i giorni si contano sul calendario, mai sommando 24 ore.
 
+## Icone
+
+L'icona è un autobus blu e verde con la sua ombra, su fondo blu notte, con il tricolore alla base: un disegno originale, fatto per quest'app. Tutte le misure nascono da un solo disegno: `python3 strumenti/icone/genera.py` (servono Python 3 e `rsvg-convert`).
+
+- Browser: `www/icona.svg` e `www/icona-192.png`, dichiarate in `index.html` e in `privacy.html` insieme al colore della barra (`theme-color`).
+- iPhone e iPad, quando si aggiunge la pagina alla schermata Home: `www/icona-180.png`.
+- Android: icona adattiva (sfondo blu con il tricolore, autobus davanti e versione in una tinta sola per le icone «a tema» di Android 13 e successivi), icone quadrate e tonde per i vecchi Android, immagine della schermata di avvio. Stanno in `android/res/`. Lo script controlla da sé che l'autobus stia tutto nel cerchio che nessun telefono taglia.
+- Google Play: `android/grafica/icona-512.png`, l'icona della scheda. Immagine di copertina (1024 × 500) e schermate si preparano al momento della pubblicazione.
+- Niente manifest e niente service worker: le icone si dichiarano solo con le righe `<link>` della pagina.
+
+## Colori
+
+L'app è blu e verde, come l'icona: colori suoi, che non sono quelli di nessuna azienda di trasporto.
+
+- I colori stanno in cima allo stile di `www/index.html`, una volta per il tema chiaro e una per il tema scuro (l'app segue l'impostazione del telefono): `--testa` e `--testa2` per l'intestazione, `--pieno` per i tasti pieni, `--tinta` per collegamenti, titoli e bordi, `--azione` per il tasto principale e l'anello del fuoco, `--avviso` per gli avvisi gialli. `privacy.html` ha i suoi, uguali.
+- Le etichette delle linee hanno il colore pubblicato dall'azienda (`COL` in `www/app.js`). Le aziende di cui non abbiamo un colore pubblicato hanno un grigio-blu neutro (`altro`), mai il colore di un'altra azienda.
+- Rosso e verde di ritardi, scioperi e puntualità e il giallo degli avvisi dicono una cosa precisa: non si usano come decorazione.
+- Ogni testo deve restare leggibile sul suo fondo nei due temi (contrasto almeno 4,5, oppure 3 per i testi grandi): dopo un cambio di colori si ricontrolla in ogni schermata.
+
 ## App Android
 
 L'app Android è la stessa pagina web, messa dentro Capacitor (cartella `android/`). Contiene la base dell'app; regioni e orari freschi li prende dalla copia online.
@@ -85,6 +104,8 @@ L'app Android è la stessa pagina web, messa dentro Capacitor (cartella `android
 - Il tasto indietro di Android chiude la cartina o la pagina aperta, poi torna alla prima scheda, poi esce.
 - Se la pagina non riesce a partire, per esempio su un telefono con «Android System WebView» troppo vecchio, in alto compare un avviso che dice che cosa aggiornare.
 - I dati salvati dall'app restano fuori dal backup di Android (`allowBackup="false"`). Registro e ispezione della pagina sono spenti (`android/capacitor.config.json`).
+- Barra di stato (ora, batteria): sui telefoni dove la pagina arriva fin sotto la barra, cioè Android 15 e successivi, lì sotto resta sempre il blu dell'intestazione (`body::before` in `www/index.html`) e l'app chiede a Capacitor le icone chiare (`SystemBars`, in `www/app.js`). Sugli altri telefoni non cambia niente. Controllato sul codice di Capacitor e con un telefono finto, non su un telefono vero.
+- Icone, schermata di avvio e stile sono in `android/res/`: si copiano sopra `android/app/src/main/res/` del progetto creato da Capacitor, dopo aver tolto da lì i file del modello che non servono più (tutti gli `splash.png`, `drawable/ic_launcher_background.xml` e `drawable-v24/ic_launcher_foreground.xml`). All'avvio si vede il fondo blu con l'autobus su tutte le versioni di Android; senza le due righe aggiunte allo stile, Android 12 e successivi mostrerebbero un'icona generica.
 - `android/package.json` e `android/package-lock.json` dicono con quali programmi si costruisce l'app, ognuno con la versione esatta e la sua impronta. Nell'app finiscono solo `@capacitor/core`, `@capacitor/android` e `@capacitor/app`; gli altri sono attrezzi di costruzione. Prima di costruire: `npm ci --ignore-scripts` e `npm audit`, che non deve trovare difetti noti.
 
 ## Punto di accesso nazionale

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Il blu della schermata di avvio (lo sfondo dell'icona è un'immagine: mipmap/ic_launcher_background). -->
+<resources>
+    <color name="ic_launcher_background">#173A6A</color>
+</resources>

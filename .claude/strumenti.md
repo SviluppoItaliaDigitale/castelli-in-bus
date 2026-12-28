@@ -44,6 +44,7 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | Generatore | `strumenti/scene/genera.py` | Scrive `www/scene.js` dai due file sopra e si ferma se in una scena trova qualcosa che non è una forma (script, collegamenti, immagini). Basta Python 3. Uso: `python3 strumenti/scene/genera.py` |
 | Anteprime | `strumenti/scene/anteprima.py`, `foglio.py` | Immagini di prova delle scene, di giorno e di notte, e il foglio con tutte le scene e i nomi. Prendono stile e scene del Lazio da `www/index.html`. Serve Playwright con Chromium (Apache 2.0), solo sul computer di chi disegna |
 | Copertura del meteo | `strumenti/scene/copertura.py` | Dice quante fermate hanno un luogo del meteo entro 45 km e, con `--proponi`, quali luoghi aggiungere. Il 28/12/2026: 109 luoghi, resta fuori lo 0,78% delle fermate |
+| Icone | `strumenti/icone/genera.py` | Disegna l'icona dell'app (autobus blu e verde con l'ombra, fondo blu notte e tricolore alla base: disegno originale di Claude, scelto da Alessandro il 28/12/2026 fra tre proposte) e ne scrive tutte le misure: `www/icona*` per browser e iPhone, `android/res/` per Android (icona adattiva, icona a tema, vecchie icone, schermata di avvio, stile), `android/grafica/icona-512.png` per Google Play. Scritto da Claude il 28/12/2026, senza codice di altri. Trasforma i disegni in immagini con `rsvg-convert` (librsvg, licenza LGPL): è un programma del computer di chi disegna, usato da riga di comando; non entra nell'app né nel repository |
 
 ## Difetti noti nei programmi usati
 
