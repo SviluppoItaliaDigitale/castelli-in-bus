@@ -60,9 +60,13 @@ Le fermate ci sono tutte, anche quelle dove nei giorni preparati non passa nessu
 
 Restano fuori le fermate che un'azienda non pubblica in un file aperto: quelle l'app non può conoscerle.
 
-Nell'elenco delle fermate di una linea il pallino pieno segna la fermata che interessa: quella vicina da cui si è aperta la linea (scheda «Vicino» e mezzi di aeroporti e stazioni), quella toccata e quelle scelte come partenza o destinazione. Lo stesso pallino pieno compare sulla cartina. A ogni fermata l'ora è quella in cui il mezzo riparte, all'ultima quella in cui arriva.
+Nell'elenco delle fermate di una linea il pallino pieno segna la fermata che interessa: quella vicina da cui si è aperta la linea (scheda «Vicino» e mezzi di aeroporti e stazioni), quella toccata e quelle scelte come partenza o destinazione. Lo stesso pallino pieno compare sulla cartina. Se una corsa ad anello passa due volte dalla stessa fermata, il pallino pieno segna un passaggio solo: quello con l'orario della riga da cui si è aperta la linea. A ogni fermata l'ora è quella in cui il mezzo riparte, all'ultima quella in cui arriva.
 
 I campi dei luoghi si aprono vuoti: l'app non ci scrive niente da sola. Vale anche per «Dove sei» nella scheda «Vicino», che non prende né il primo luogo dell'elenco né la partenza scritta nella scheda «Percorso»: si riempie quando si sceglie un luogo o si tocca «Usa la mia posizione», e torna vuota con «Azzera» o cancellando il testo.
+
+Un campo vuoto non propone niente: l'elenco dei luoghi compare solo quando si scrive. Le ricerche fatte non si salvano sul dispositivo; se ne era rimasto l'elenco da una versione di prima, l'app lo toglie all'avvio. Per le stazioni, nella scheda «Voli e treni», resta il menu «Stazioni principali».
+
+L'avviso di sciopero compare solo se il giorno scelto per il viaggio è un giorno di sciopero, e nel titolo porta quel giorno. Gli scioperi dei giorni dopo non si mostrano: compaiono quando si sceglie quel giorno, tra i giorni per cui l'app ha gli orari.
 
 ## Si tiene aggiornata da sola
 
@@ -202,7 +206,7 @@ L'app non copia i dati del sito di RFI: per ogni stazione apre il tabellone uffi
 
 Informativa completa, in italiano e in inglese: https://sviluppoitaliadigitale.github.io/castelli-in-bus/privacy.html (file `www/privacy.html`).
 
-Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate a nessuno. Orari, binari e ritardi si scaricano come file uguali per tutti. Anche il meteo si chiede uguale per tutti, sempre per lo stesso elenco di luoghi d'Italia: chi lo fornisce non sa dove sei né dove vai. Solo se chiedi la strada in auto, partenza e arrivo vanno al servizio di OpenStreetMap. Ultime ricerche, Casa, Lavoro, carburante, lingua e orari scaricati restano sul dispositivo e si cancellano tutti dalla scheda Info. Se tocchi «Io sono qui» la cartina scarica da OpenStreetMap le immagini della zona in cui ti trovi; se apri il navigatore o Google Maps, i luoghi passano a Google.
+Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate a nessuno. Orari, binari e ritardi si scaricano come file uguali per tutti. Anche il meteo si chiede uguale per tutti, sempre per lo stesso elenco di luoghi d'Italia: chi lo fornisce non sa dove sei né dove vai. Solo se chiedi la strada in auto, partenza e arrivo vanno al servizio di OpenStreetMap. Le ricerche non vengono salvate. Casa, Lavoro, carburante, lingua e orari scaricati restano sul dispositivo e si cancellano tutti dalla scheda Info. Se tocchi «Io sono qui» la cartina scarica da OpenStreetMap le immagini della zona in cui ti trovi; se apri il navigatore o Google Maps, i luoghi passano a Google.
 
 ## Sicurezza
 
