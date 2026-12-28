@@ -85,6 +85,7 @@ L'app Android è la stessa pagina web, messa dentro Capacitor (cartella `android
 - Il tasto indietro di Android chiude la cartina o la pagina aperta, poi torna alla prima scheda, poi esce.
 - Se la pagina non riesce a partire, per esempio su un telefono con «Android System WebView» troppo vecchio, in alto compare un avviso che dice che cosa aggiornare.
 - I dati salvati dall'app restano fuori dal backup di Android (`allowBackup="false"`). Registro e ispezione della pagina sono spenti (`android/capacitor.config.json`).
+- `android/package.json` e `android/package-lock.json` dicono con quali programmi si costruisce l'app, ognuno con la versione esatta e la sua impronta. Nell'app finiscono solo `@capacitor/core`, `@capacitor/android` e `@capacitor/app`; gli altri sono attrezzi di costruzione. Prima di costruire: `npm ci --ignore-scripts` e `npm audit`, che non deve trovare difetti noti.
 
 ## Punto di accesso nazionale
 
@@ -108,8 +109,17 @@ In cima all'app c'è un disegno che cambia con il luogo: i paesaggi del Lazio (d
 - Con un percorso il disegno mostra i luoghi del viaggio: partenza, cambi, arrivo. Fuori dal Lazio vale la scena del luogo più vicino fra quelli elencati in `www/scene.js`; nel Lazio resta la regola scritta in `www/app.js`.
 - Ad app vuota scorre un giro d'Italia, da nord a sud come un viaggio: si apre su Roma e poi riparte da un punto ogni volta diverso.
 - Nella scheda Linee, scelta una zona, scorrono le scene di quella zona.
-- Di notte le finestre si accendono; pioggia, neve, nebbia e vento seguono il meteo.
+- Di notte le finestre si accendono; pioggia, neve, nebbia e vento seguono il meteo del luogo mostrato, in tutta Italia. Accanto ai gradi c'è il nome del luogo a cui si riferiscono (per esempio «Milano 3 °C»).
+- Il meteo si chiede a Open-Meteo per un elenco fisso di 109 luoghi (12 del Lazio in `www/app.js`, gli altri in fondo a `www/scene.js`), uguale per tutti: all'avvio e poi ogni mezz'ora. Vale il luogo più vicino entro 45 km; se non ce n'è, il disegno resta senza meteo. Se la richiesta non riesce resta il meteo di prima, per due ore al massimo; se Open-Meteo risponde «troppe richieste», l'app aspetta due ore prima di riprovare.
+- L'avviso «Maltempo in zona: possibili ritardi» vale ovunque: guarda il meteo del luogo di partenza, per i viaggi di oggi entro tre ore.
 - Le scene d'Italia entrano nella pagina solo quando servono ed escono quando non si vedono più. Dentro ci sono solo forme: niente script, collegamenti o immagini.
+
+`www/scene.js` non si ritocca a mano: lo scrivono gli script di `strumenti/scene/`.
+
+- `disegni.py` contiene i disegni, una funzione per scena; `attrezzi.py` le forme di base (case, torri, cupole, alberi, monti, mare).
+- `dove.py` dice dove vale ogni scena, quali scene scorrono in ogni zona, l'ordine del giro d'Italia e i luoghi chiesti al meteo.
+- `python3 strumenti/scene/genera.py` riscrive `www/scene.js` e si ferma se in una scena trova qualcosa che non è una forma.
+- `anteprima.py` e `foglio.py` fanno le immagini di prova, di giorno e di notte (serve Playwright con Chromium); `copertura.py` dice quante fermate hanno un luogo del meteo entro 45 km.
 
 ## Binari e ritardi
 
@@ -145,7 +155,7 @@ L'app non copia i dati del sito di RFI: per ogni stazione apre il tabellone uffi
 - Prezzi dei carburanti: Ministero delle Imprese e del Made in Italy, licenza IODL 2.0
 - Scioperi: Ministero delle Infrastrutture e dei Trasporti
 - Strada in auto: routing.openstreetmap.de (FOSSGIS, OSRM), dati OpenStreetMap
-- Meteo: Open-Meteo, licenza CC BY 4.0
+- Meteo: Open-Meteo (https://open-meteo.com), dati con licenza CC BY 4.0. Il servizio gratuito vale solo per usi non commerciali e ha un tetto di richieste per indirizzo di rete: chi ripubblica l'app a scopo commerciale deve prendere un abbonamento di Open-Meteo
 - Treni in tempo reale: BusOne (https://busone.app) e Trenitalia
 - Calcolo dei percorsi: minotor, licenza MIT
 - Carattere Archivo: licenza SIL Open Font License
@@ -154,7 +164,7 @@ L'app non copia i dati del sito di RFI: per ogni stazione apre il tabellone uffi
 
 Informativa completa, in italiano e in inglese: https://sviluppoitaliadigitale.github.io/castelli-in-bus/privacy.html (file `www/privacy.html`).
 
-Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate a nessuno. Orari, meteo, binari e ritardi si scaricano come file uguali per tutti. Solo se chiedi la strada in auto, partenza e arrivo vanno al servizio di OpenStreetMap. Ultime ricerche, Casa, Lavoro, carburante, lingua e orari scaricati restano sul dispositivo e si cancellano tutti dalla scheda Info. Se tocchi «Io sono qui» la cartina scarica da OpenStreetMap le immagini della zona in cui ti trovi; se apri il navigatore o Google Maps, i luoghi passano a Google.
+Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate a nessuno. Orari, binari e ritardi si scaricano come file uguali per tutti. Anche il meteo si chiede uguale per tutti, sempre per lo stesso elenco di luoghi d'Italia: chi lo fornisce non sa dove sei né dove vai. Solo se chiedi la strada in auto, partenza e arrivo vanno al servizio di OpenStreetMap. Ultime ricerche, Casa, Lavoro, carburante, lingua e orari scaricati restano sul dispositivo e si cancellano tutti dalla scheda Info. Se tocchi «Io sono qui» la cartina scarica da OpenStreetMap le immagini della zona in cui ti trovi; se apri il navigatore o Google Maps, i luoghi passano a Google.
 
 ## Sicurezza
 
@@ -163,6 +173,7 @@ Il percorso si calcola sul telefono: partenza e destinazione non vengono inviate
 - Tutto ciò che arriva da fuori (nomi di fermate e linee, scioperi, ritardi, novità) viene mostrato solo come testo. Una prova di attacco, con dati manomessi apposta, lo controlla su tutte le schede.
 - Gli orari arrivano solo da fonti ufficiali o da cataloghi pubblici, su collegamento protetto. Ogni notte un guardiano (`strumenti/guardia.py`) confronta ogni fonte con la notte prima: se ha perso più di metà delle corse o delle fermate, è vuota o ha le fermate fuori posto, non viene pubblicata, resta l'ultima copia buona e la fonte va «in verifica» (si vede nel riepilogo della notte e in `dati/stato.json`).
 - Il lavoro notturno su GitHub ha permessi minimi, azioni fissate alla versione esatta e nessun segreto.
+- Difetti noti nei programmi usati: `npm audit` nella cartella principale (calcolo dei percorsi) e in `android/` (costruzione dell'app). Controllo del 28/12/2026: nessuno. Gli avvisi automatici di GitHub (Dependabot e ricerca di chiavi dimenticate nel codice) si accendono dalle impostazioni del repository, alla voce «Advanced Security».
 - Segnalazioni di sicurezza: dalle Issue del repository, senza pubblicare dettagli che permettano di ripetere il problema.
 
 ## Responsabilità

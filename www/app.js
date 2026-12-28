@@ -49,7 +49,8 @@ const dett = t => LUNGHI.includes(t.ente) || t.tipo === 4 || t.udr === 'z' || t.
 const quale = t => t.taxi ? 'taxi' : t.tipo === 4 ? 'nave' : LUNGHI.includes(t.ente) ? 'pullman' : t.nav ? 'navetta' : t.tipo === 1 ? 'metro' : t.tipo === 2 ? t.n === 'Leonardo Express' ? 'leonardo' : t.ente === 'Italo' ? 'italo' : /^Frecc/.test(t.n) ? 'freccia' : /^(Inter|Euro)/.test(t.n) ? 'intercity' : t.ente === 'Cotral' ? 'metromare' : 'treno' : t.tipo === 0 ? 'tram' : t.ente === 'Astral' ? 'astral' : t.ente === 'Cotral' || t.ente === 'Trenitalia' ? 'cotral' : t.udr === 'z' ? 'bus' : 'atac';
 let ultima = '';
 // scenari: il paesaggio segue i luoghi del viaggio, dalla partenza ai cambi fino all'arrivo
-const dist = (a, b, c, d) => Math.hypot((d - b) * 82.9, (c - a) * 111.2);
+// chilometri fra due punti: un grado di longitudine vale meno chilometri man mano che si sale a nord (82,9 km nel Lazio, 77 a Bolzano, 88 a Catania)
+const dist = (a, b, c, d) => Math.hypot((d - b) * 111.2 * Math.cos((a + c) * Math.PI / 360), (c - a) * 111.2);
 const CITTA = [['castelli', 41.7212, 12.6725, 1.1], ['genzano', 41.7065, 12.691, 1.6], ['albano', 41.7295, 12.659, 1.5], ['gandolfo', 41.7475, 12.6505, 1.5], ['marino', 41.769, 12.66, 1.6], ['grottaferrata', 41.7865, 12.6675, 1.6], ['rocca', 41.762, 12.709, 1.9], ['nemi', 41.72, 12.716, 1.5], ['velletri', 41.688, 12.777, 2.6], ['viterbo', 42.418, 12.106, 6]];
 // le scene d'Italia stanno in scene.js: fuori dal Lazio vince il luogo più vicino del loro elenco, nel Lazio resta la regola di sempre
 const DOVE = typeof SCENE_DOVE === 'undefined' ? [] : SCENE_DOVE, scenaIT = k => typeof SCENE_IT !== 'undefined' && typeof SCENE_IT[k] === 'string', scenaC = k => !!document.getElementById('sc-' + k) || scenaIT(k);
@@ -73,21 +74,33 @@ function luce() {
   const arco = Math.acos((Math.sin(-.833 * r) - Math.sin(41.8 * r) * Math.sin(dec)) / (Math.cos(41.8 * r) * Math.cos(dec))) / r * 4, mezzo = 720 - 12.6 * 4 - eq + scartoIT(new Date(Date.UTC(a, m - 1, d, 11))), alba = mezzo - arco, tram = mezzo + arco, c = document.querySelector('.scena').classList;
   const sera = Math.abs(min - alba) < 30 || Math.abs(min - tram) < 30; c.toggle('sera', sera); c.toggle('notte', !sera && (min < alba || min > tram)); tempo(!v || ($('g').value === iso(oraItalia()) && Math.abs(min - adesso()) < 180));
 }
-// meteo di adesso nel disegno. Si chiedono sempre le stesse zone e si sceglie qui la piu' vicina alla partenza: il viaggio non esce dal telefono
-const ZONE = [[41.73, 12.67], [41.89, 12.49], [41.79, 12.25], [41.68, 12.78], [41.47, 12.9], [41.64, 13.35], [42.42, 12.1], [42.4, 12.86], [42.09, 11.8], [41.45, 12.62], [41.96, 12.8], [41.26, 13.6]];
-let meteo = null, fermo = 0, statoT = '';
+// meteo di adesso nel disegno. Si chiede sempre lo stesso elenco di luoghi d'Italia, uguale per tutti, e si sceglie qui il più vicino al luogo mostrato:
+// chi dà il meteo non sa dove sei né dove vai. I 12 luoghi del Lazio stanno qui, gli altri in scene.js (se non si carica resta il Lazio)
+const ZONE = [[41.73, 12.67, 'Castelli Romani'], [41.89, 12.49, 'Roma'], [41.79, 12.25, 'Fiumicino'], [41.68, 12.78, 'Velletri'], [41.47, 12.9, 'Latina'], [41.64, 13.35, 'Frosinone'], [42.42, 12.1, 'Viterbo'], [42.4, 12.86, 'Rieti'], [42.09, 11.8, 'Civitavecchia'], [41.45, 12.62, 'Anzio'], [41.96, 12.8, 'Tivoli'], [41.26, 13.6, 'Formia']];
+const PUNTI = ZONE.concat(typeof SCENE_METEO === 'undefined' ? [] : SCENE_METEO), VICINO = 45;
+// il luogo di una scena: serve quando la scena non arriva da un luogo vero (giro d'Italia, scheda Linee)
+const QUI = { roma: [41.89, 12.49], fiumicino: [41.79, 12.25], ciampino: [41.8, 12.59], frascati: [41.81, 12.68], altolazio: [42.42, 12.1], mare: [41.45, 12.62], aniene: [41.96, 12.8], monti: [42.4, 12.86] };
+const centro = k => { const c = CITTA.find(x => x[0] === k); return c ? [c[1], c[2]] : QUI[k] || (typeof SCENE_QUI !== 'undefined' && SCENE_QUI[k]) || ZONE[0]; };
+let meteo = null, meteoIl = 0, pausaM = 0, qui = null, fermo = 0, statoT = '';
 async function leggiMeteo() {
+  if (Date.now() < pausaM) return;
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ZONE.map(z => z[0])}&longitude=${ZONE.map(z => z[1])}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m&timezone=Europe%2FRome`, { signal: scade(8000) }); if (!r.ok) throw 0;
-    meteo = (await r.json()).map((x, i) => ({ la: ZONE[i][0], lo: ZONE[i][1], t: x.current.temperature_2m, c: x.current.weather_code, v: x.current.wind_speed_10m, r: x.current.wind_gusts_10m }));
-  } catch { try { const m = await fetch('meteo.json').then(r => r.json()); meteo = Date.now() - new Date(m.ora) < 72e5 ? m.zone : null; } catch { meteo = null; } }
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${PUNTI.map(z => z[0])}&longitude=${PUNTI.map(z => z[1])}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m&timezone=Europe%2FRome`, { signal: scade(10000) });
+    if (r.status === 429) pausaM = Date.now() + 72e5; // troppe richieste dallo stesso indirizzo di rete: non si insiste, si riprova fra due ore
+    if (!r.ok) throw 0;
+    // si tengono solo le risposte fatte di numeri; il nome del luogo è il nostro, non arriva da fuori
+    const j = await r.json(), num = Number.isFinite, l = (Array.isArray(j) ? j : [j]).slice(0, PUNTI.length).map((x, i) => ({ la: PUNTI[i][0], lo: PUNTI[i][1], n: PUNTI[i][2], t: x?.current?.temperature_2m, c: x?.current?.weather_code, v: x?.current?.wind_speed_10m, r: x?.current?.wind_gusts_10m })).filter(x => num(x.t) && num(x.c) && num(x.v) && num(x.r));
+    if (!l.length) throw 0; meteo = l; meteoIl = Date.now();
+  } catch { if (Date.now() - meteoIl > 72e5) meteo = null; } // se la richiesta non riesce resta il meteo di prima, finché ha meno di due ore
   luce();
 }
+// il meteo del luogo più vicino a un punto, se ce n'è uno entro 45 km
+const meteoDi = p => { if (!meteo?.length || !Number.isFinite(p?.[0]) || !Number.isFinite(p[1])) return null; const km = x => dist(p[0], p[1], x.la, x.lo), m = meteo.reduce((a, b) => km(b) < km(a) ? b : a); return km(m) < VICINO ? m : null; };
 function tempo(vale) {
-  const S = document.querySelector('.scena'), da = scelta.da ? [scelta.da[2], scelta.da[3]] : ZONE[0], vicinoZ = ZONE.some(z => dist(...da, z[0], z[1]) < 45), m = vale && meteo?.length && vicinoZ ? meteo.reduce((a, b) => dist(...da, b.la, b.lo) < dist(...da, a.la, a.lo) ? b : a) : null, B = $('gradi'); B.hidden = !m;
+  const S = document.querySelector('.scena'), m = vale ? meteoDi(qui || (scelta.da ? [scelta.da[2], scelta.da[3]] : ZONE[0])) : null, B = $('gradi'); B.hidden = !m;
   const c = m ? m.c : -1, neve = [71, 73, 75, 77, 85, 86].includes(c), lampi = c >= 95, pioggia = lampi ? 3 : { 51: 1, 53: 1, 55: 1, 56: 1, 57: 1, 61: 1, 63: 2, 65: 3, 66: 1, 67: 3, 80: 1, 81: 2, 82: 3 }[c] || 0, nebbia = c === 45 || c === 48, vento = !!m && (m.v >= 25 || m.r >= 45);
   S.dataset.cielo = !m ? '' : c < 2 ? 'sole' : c === 2 ? 'poche' : lampi || pioggia > 1 ? 'nero' : 'grigio'; S.classList.toggle('neve', neve); S.classList.toggle('nebbia', nebbia); S.style.setProperty('--giro', Math.max(14, 90 - (m?.v || 0) * 1.6) + 's');
-  if (m) { const u = (n, k) => Math.round(n).toLocaleString(LOC, { style: 'unit', unit: k }), notte = S.classList.contains('notte'); B.textContent = `${lampi ? '⛈️' : neve ? '🌨️' : pioggia ? '🌧️' : nebbia ? '🌫️' : c === 3 ? '☁️' : notte ? '🌙' : c === 2 ? '⛅' : '☀️'} ${u(m.t, 'celsius')}${vento ? ` 💨 ${u(m.v, 'kilometer-per-hour')}` : ''}`; }
+  if (m) { const u = (n, k) => Math.round(n).toLocaleString(LOC, { style: 'unit', unit: k }), notte = S.classList.contains('notte'); B.textContent = `${lampi ? '⛈️' : neve ? '🌨️' : pioggia ? '🌧️' : nebbia ? '🌫️' : c === 3 ? '☁️' : notte ? '🌙' : c === 2 ? '⛅' : '☀️'} ${m.n} ${u(m.t, 'celsius')}${vento ? ` 💨 ${u(m.v, 'kilometer-per-hour')}` : ''}`; }
   anima(pioggia, neve, vento, lampi, m?.v || 0);
 }
 // pioggia, neve, foglie al vento e lampi, disegnati sopra la scena
@@ -118,13 +131,18 @@ function metti(k) {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'sc'); g.id = 'sc-' + k; g.dataset.d = '1'; g.innerHTML = SCENE_IT[k];
   [...document.querySelectorAll('.sc')].at(-1).after(g); g.getBoundingClientRect();
 }
+// ogni voce è il nome di una scena oppure [scena, latitudine, longitudine] quando la scena arriva da un luogo vero: il meteo mostrato è quello del luogo
+const sl = (la, lo) => [luogoScena(la, lo), la, lo];
 function scenari(l) {
-  clearInterval(giro); l = l.filter(x => x && scenaC(x)).filter((x, i, a) => x !== a[i - 1]); if (!l.length) l = ['castelli'];
-  const mostra = k => { metti(k); luci(k); document.querySelectorAll('.sc').forEach(e => e.classList.toggle('on', e.id === 'sc-' + k)); clearTimeout(via); via = setTimeout(() => document.querySelectorAll('.sc[data-d]:not(.on)').forEach(e => e.remove()), 1600); }; let i = 0; luce();
+  clearInterval(giro); l = l.map(x => Array.isArray(x) ? x : [x]).filter(x => x[0] && scenaC(x[0])).filter((x, i, a) => x[0] !== a[i - 1]?.[0]); if (!l.length) l = [['castelli']];
+  const mostra = x => {
+    const k = x[0]; qui = Number.isFinite(x[1]) && Number.isFinite(x[2]) ? [x[1], x[2]] : centro(k); metti(k); luci(k); document.querySelectorAll('.sc').forEach(e => e.classList.toggle('on', e.id === 'sc-' + k));
+    clearTimeout(via); via = setTimeout(() => document.querySelectorAll('.sc[data-d]:not(.on)').forEach(e => e.remove()), 1600); luce();
+  }; let i = 0;
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return mostra(l.at(-1)); mostra(l[0]);
   if (l.length > 1) giro = setInterval(() => { if (!document.hidden) mostra(l[i = (i + 1) % l.length]); }, 5000);
 }
-const scenePercorso = t => scenari([luogoScena(scelta.da[2], scelta.da[3]), ...t.filter(x => x.bus).flatMap(x => [luogoScena(...x.fa), luogoScena(...x.fb)]), luogoScena(scelta.a[2], scelta.a[3])]);
+const scenePercorso = t => scenari([sl(scelta.da[2], scelta.da[3]), ...t.filter(x => x.bus).flatMap(x => [sl(...x.fa), sl(...x.fb)]), sl(scelta.a[2], scelta.a[3])]);
 const SCENE = { Tutte: ['castelli', 'roma', 'fiumicino', 'gandolfo', 'viterbo', 'frascati', 'altolazio', 'mare', 'aniene', 'monti', 'ciampino'], Astral: ['castelli', 'genzano', 'albano', 'gandolfo', 'nemi', 'marino', 'velletri', 'altolazio', 'aniene', 'mare', 'monti'], Cotral: ['castelli', 'mare', 'altolazio', 'aniene', 'monti'], ATAC: ['roma'], Metro: ['roma'], Tram: ['roma'], Treni: ['roma', 'fiumicino', 'castelli', 'mare', 'altolazio', 'firenze', 'bologna', 'milano', 'napoli', 'venezia', 'torino'], 'Altri bus di Roma': ['roma'], 'FlixBus, BlaBlaCar Bus': ['roma', 'monti', 'mare', 'napoli', 'firenze', 'bologna', 'milano'], Navi: ['mare'] };
 // ad app vuota scorre il giro d'Italia, da nord a sud come un viaggio: si apre su Roma e poi riparte da un punto ogni volta diverso
 const giroItalia = () => { if (typeof SCENE_GIRO === 'undefined') return SCENE.Tutte; if (matchMedia('(prefers-reduced-motion:reduce)').matches) return ['roma']; const p = Math.floor(Math.random() * SCENE_GIRO.length); return ['roma', ...SCENE_GIRO.slice(p), ...SCENE_GIRO.slice(0, p)]; };
@@ -354,8 +372,8 @@ function oraPer(v) {
 }
 // maltempo adesso vicino alla partenza (pioggia forte, neve, nebbia, temporale, raffiche): solo per chi parte entro tre ore
 function maltempo(min) {
-  if ($('g').value !== oggiG() || !meteo || Math.abs(min - adesso()) > 180) return ''; const da = [scelta.da[2], scelta.da[3]], m = meteo.reduce((a, b) => dist(...da, b.la, b.lo) < dist(...da, a.la, a.lo) ? b : a);
-  return dist(...da, m.la, m.lo) < 45 && (m.c >= 95 || [45, 48, 65, 67, 73, 75, 82, 86].includes(m.c) || m.r >= 70) ? `<p class="avv2">⚠ ${L('Maltempo in zona: possibili ritardi.')}</p>` : '';
+  if ($('g').value !== oggiG() || Math.abs(min - adesso()) > 180) return ''; const m = meteoDi([scelta.da[2], scelta.da[3]]);
+  return m && (m.c >= 95 || [45, 48, 65, 67, 73, 75, 82, 86].includes(m.c) || m.r >= 70) ? `<p class="avv2">⚠ ${L('Maltempo in zona: possibili ritardi.')}</p>` : '';
 }
 function carta(v, titolo, i) {
   const T = v.tratti, strip = T.map(t => t.bus || t.nav ? `<span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span>` : t.taxi ? '<span class="t" style="--ente:#f4d548;--testo:#24121a">Taxi</span>' : t.min > 1 ? `<span class="pi">${L('a piedi')} ${minuti(t.min)}</span>` : '').join('');
@@ -395,11 +413,11 @@ async function cerca(ev) {
   if (scelta.da[4] || scelta.a[4] || scelta.da[5] || scelta.a[5] || scelta.da[7] || scelta.a[7]) if (scelta.da[2] === scelta.a[2]) {
     if (!scelta.da[5] && !scelta.a[5]) {
       const fco = scelta.da[2] < 41.796, k = fco ? traFermate(scelta.da, scelta.a, n => nav([0, 0, 0, 0, n], min).ogni) : !scelta.da[4] && !scelta.a[4] ? `<article class="p"><h3>${L('Consigliata')}</h3><p>${L('a piedi')}</p></article>` : '';
-      if (fco || k) { const u = ['Linea Parking', 'Airport Line'].filter(x => k.includes(x)); testata(u.length ? u.map(x => ({ nav: x })) : [{ min: 5 }]); scenari([luogoScena(scelta.da[2], scelta.da[3])]); R.innerHTML = k || avviso(L('Nessun collegamento trovato. Prova un altro orario o una fermata vicina.')); return; }
+      if (fco || k) { const u = ['Linea Parking', 'Airport Line'].filter(x => k.includes(x)); testata(u.length ? u.map(x => ({ nav: x })) : [{ min: 5 }]); scenari([sl(scelta.da[2], scelta.da[3])]); R.innerHTML = k || avviso(L('Nessun collegamento trovato. Prova un altro orario o una fermata vicina.')); return; }
     }
     // stessa zona dell'aeroporto: una navetta, oppure due con il cambio al Parcheggio Terminal Scoperto
-    const n = [nav(scelta.da, min), nav(scelta.a, min)].filter(Boolean), l = n.filter((x, i) => !n.slice(0, i).some(y => y.nav === x.nav)); if (scelta.da[5] || scelta.a[5]) { const k = traNavette(scelta.da, scelta.a), u = ['Linea Parking', 'Airport Line', 'Navetta Ciampino'].filter(x => k.includes(x)); testata(u.length ? u.map(x => ({ nav: x })) : [{ min: 5 }]); scenari([luogoScena(scelta.da[2], scelta.da[3])]); R.innerHTML = k; return; }
-    testata(l); scenari([luogoScena(scelta.da[2], scelta.da[3])]);
+    const n = [nav(scelta.da, min), nav(scelta.a, min)].filter(Boolean), l = n.filter((x, i) => !n.slice(0, i).some(y => y.nav === x.nav)); if (scelta.da[5] || scelta.a[5]) { const k = traNavette(scelta.da, scelta.a), u = ['Linea Parking', 'Airport Line', 'Navetta Ciampino'].filter(x => k.includes(x)); testata(u.length ? u.map(x => ({ nav: x })) : [{ min: 5 }]); scenari([sl(scelta.da[2], scelta.da[3])]); R.innerHTML = k; return; }
+    testata(l); scenari([sl(scelta.da[2], scelta.da[3])]);
     R.innerHTML = l.map(x => `<article class="p"><h3>${x.nav}</h3><div class="or"><b>${L('ogni {n} min', { n: x.ogni })}</b><span>${L('gratis')}${x.ogni === 12 ? ', ' + L('dalle {a} alle {b}', { a: '05:00', b: '24:00' }) : ''}</span></div></article>`).join('') + (l.length > 1 ? avviso(L('Cambia navetta al Parcheggio Terminal Scoperto.')) : l[0].nav === 'Airport Line' && n.length < 2 ? avviso(L('Devi andare ai Terminal partenze? Al Parcheggio Terminal Scoperto puoi passare alla Linea Parking.')) : ''); return; }
   const n1 = nav(scelta.da, min), n2 = nav(scelta.a, min), piu = verso === 'partenza' ? (n1?.stima || 0) : -(n2?.stima || 0);
   // Sardegna: le navi dal continente non pubblicano orari aperti, quindi non si cerca a vuoto
@@ -553,7 +571,7 @@ $('v-az').addEventListener('click', () => { giroV++; vqVuoto = true; scelta.vq =
 async function vicini() {
   if (!scelta.vq) { if (vqVuoto && !scelta.da) { $('vr').innerHTML = ''; return riposo(); } scelta.vq = scelta.da || luoghi[0]; $('vq').value = scelta.vq[0]; }
   vqVuoto = false; const mia = ++giroV, R = $('vr'); R.innerHTML = attesa();
-  scenari([luogoScena(scelta.vq[2], scelta.vq[3])]); const x = await chiedi({ giorno: oggiG(), cosa: 'vicino', da: scelta.vq, min: adesso(), zona: zonaV = zonaDi(scelta.vq) }); if (mia !== giroV) return; if (x.errore) { R.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
+  scenari([sl(scelta.vq[2], scelta.vq[3])]); const x = await chiedi({ giorno: oggiG(), cosa: 'vicino', da: scelta.vq, min: adesso(), zona: zonaV = zonaDi(scelta.vq) }); if (mia !== giroV) return; if (x.errore) { R.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
   const sz = senzaZona(x.manca), l = x.dati.map(v => ({ ...v, ...scomponi(v.nome, v.tipo) })); if (!l.length) { testata([]); R.innerHTML = sz + avviso(L('Nessuna partenza entro circa 1 km nel resto della giornata.')); return; }
   testata([...new Map(l.map(t => [quale(t) + colore(t), { ...t, bus: 1 }])).values()].slice(0, 4));
   R.innerHTML = sz + l.map((t, i) => `${i === 0 ? '<h3 style="margin:14px 0 8px">' + L('La linea più vicina') + '</h3>' : i === 1 ? '<h3 style="margin:22px 0 8px">' + L('Altre linee entro 1 km') + '</h3>' : ''}<button type="button" class="riga" data-l="${esc(t.nome)}"><span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span><strong>→ ${nome(t.verso)}</strong><small>${nome(t.fermata)}, ${L('a piedi')} ${minuti(t.piedi)}</small><span class="ore">${t.ore.map(hm).join('&ensp;')}</span></button>`).join('');
@@ -630,7 +648,7 @@ async function mostraLinea(n, da, zl = zonaV) {
   const t0 = elenco.find(t => t.nome === n), prove = [...new Set([oggiG(), t0?.g, ...giorni.filter(g => g >= oggiG())])].filter(Boolean); let v = [], g;
   for (g of prove) { v = (await chiedi({ giorno: g, cosa: 'linea', nome: n, zona: da ? zl : '' })).dati || []; if (v.length) break; }
   const t = { ...scomponi(n, t0?.tipo ?? 3), bus: 1 }; if (!v.length) { U.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
-  testata([t]); { const p = v[0].punti; scenari([p[0], p[p.length >> 1], p.at(-1)].map(x => luogoScena(...x))); } let i = 0, c = 0; const ora = g === iso(oraItalia()) ? adesso() : 0, prossima = () => { c = Math.max(0, v[i].corse.findIndex(x => x[0] >= ora)); }; prossima();
+  testata([t]); { const p = v[0].punti; scenari([p[0], p[p.length >> 1], p.at(-1)].map(x => sl(...x))); } let i = 0, c = 0; const ora = g === iso(oraItalia()) ? adesso() : 0, prossima = () => { c = Math.max(0, v[i].corse.findIndex(x => x[0] >= ora)); }; prossima();
   const fin = finitoIl(t, /\|z$/.test(n) ? zl : '', g), cam = cambiata(t, /\|z$/.test(n) ? zl : '');
   U.innerHTML = `<button type="button" id="ind" style="font-weight:700;color:var(--uva);padding:0">${L('Torna indietro')}</button><h2 style="margin-top:6px"><span class="t" style="--ente:${colore(t)};font-size:22px;padding:5px 12px">${esc(linea(t))}</span></h2><p style="margin-top:8px">${esc(dett(t))}. ${L('Orari del {d}', { d: lungo(g) })}</p>${fin ? `<p class="avv2">⚠ ${testoFinito(fin)}</p>` : ''}${cam ? `<p class="avv2">${esc(data(cam.g))}. ${testoCambiata(cam.c)}</p>` : ''}<p style="margin-top:6px;color:var(--soft)">${L('Tocca una fermata per sceglierla come partenza o destinazione.')}</p><div class="due"><div><label for="lv">${L('Percorso')}</label><select id="lv">${v.map((x, k) => `<option value="${k}">${nome(x.fermate[0])} → ${nome(x.fermate.at(-1))} (${L('Fermate: {n}', { n: x.fermate.length })})</option>`).join('')}</select></div><div><label for="lc">${L('Corsa in partenza alle')}</label><select id="lc"></select></div></div><button type="button" class="azz" id="cart-b">${L('Cartina del percorso')}</button><ol class="ferm" id="lfm" style="--ente:${colore(t)}"></ol>`;
   const corse = () => { $('lc').innerHTML = v[i].corse.map((x, k) => `<option value="${k}"${k === c ? ' selected' : ''}>${hm(x[0])}</option>`).join(''); fm(); }, fm = () => { $('lfm').innerHTML = v[i].fermate.map((f, k) => `<li><time>${hm(v[i].corse[c][k])}</time><div><button type="button" class="fs" data-f="${k}" aria-expanded="false">${nome(f)}</button></div></li>`).join(''); };
@@ -1158,8 +1176,8 @@ async function mezziVicini() {
   if (!$('v-navette').hidden && !$('as-a').hidden && v.length) testata([...new Map(v.map(t => [quale(t) + colore(t), { ...t, bus: 1 }])).values()].slice(0, 4));
 }
 function mezziScalo() {
-  if (!$('as-s').hidden) { mezzi([['freccia', '', 'Frecciarossa'], ['treno', '', 'Trenitalia'], ['italo', '', 'Italo']]); return scenari([scelta.sq ? luogoScena(scelta.sq[2], scelta.sq[3]) : 'roma']); }
-  if (!SCALI[scalo]) { const x = AEREI.get(scalo); mezzi([['bus', '', 'Bus'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber']]); return scenari([luogoScena(x[2], x[3])]); }
+  if (!$('as-s').hidden) { mezzi([['freccia', '', 'Frecciarossa'], ['treno', '', 'Trenitalia'], ['italo', '', 'Italo']]); return scenari([scelta.sq ? sl(scelta.sq[2], scelta.sq[3]) : 'roma']); }
+  if (!SCALI[scalo]) { const x = AEREI.get(scalo); mezzi([['bus', '', 'Bus'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber']]); return scenari([sl(x[2], x[3])]); }
   mezzi([['treno', '', 'Trenitalia'], ...(scalo === 'fco' ? [['leonardo', '', 'Leonardo Express']] : []), ['pullman', '', 'Pullman'], ['cotral', '', 'Cotral'], ...(scalo === 'cia' ? [['atac', '', 'ATAC'], ['astral', '', 'Astral']] : []), ['navetta', '', 'ADR'], ['taxi', '', 'Taxi'], ['uber', '', 'NCC, Uber'], ['sharing', '', 'Car sharing'], ...(scalo === 'fco' ? [['bici', '', L('Bicicletta')]] : [])]); scenari([SCALI[scalo].scena]);
 }
 document.addEventListener('click', e => {
@@ -1274,7 +1292,7 @@ async function scegliBase() {
 // si ricarica, cosi' ha gli orari e la data di oggi. Dentro Claude no: li' la pagina si aggiorna gia' da sola
 { const partita = iso(oraItalia()); document.addEventListener('visibilitychange', () => { if (!document.hidden && !window.claude && iso(oraItalia()) !== partita) location.reload(); }); }
 if (DENTRO) Promise.all([fetch('versione.json').then(r => r.json()), fetch(REMOTO + 'versione.json', { cache: 'no-store', signal: scade(6000) }).then(r => r.json())]).then(([qui, online]) => { if (online.n > qui.n && /^https:\/\/play\.google\.com\//.test(online.store || '')) { NUOVA = online.store; avvisoNuova(); } }).catch(() => {});
-leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 9e5);
+leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 18e5); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - meteoIl > 18e5) leggiMeteo(); });
 (async () => {
   try {
     const B = await scegliBase(), una = async n => { let c = null; try { c = /^https:/.test(n) && await caches.open('orari'); } catch {} try { const r = await scaricaTutto(n, { cache: 'no-cache' }); if (!r.ok) throw 0; if (c) await c.put(n, r.clone()); return await r.json(); } catch (e) { const v = c && await c.match(n); if (v) return v.json(); throw e; } };

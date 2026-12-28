@@ -38,8 +38,12 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 
 | Cosa | Dove | A cosa serve |
 |---|---|---|
-| Scene d'Italia | `www/scene.js` | 54 scene per il disegno in alto (monumenti e paesaggi fuori dal Lazio), l'elenco dei luoghi dove vale ogni scena, le scene di ogni zona e il giro d'Italia che scorre ad app vuota. Disegni originali di Claude, fatti il 27/12/2026 per quest'app |
-| Script che disegnano le scene | fuori dal repository (lavoro di Claude) | Tre script Python scritti per questo lavoro: disegnano le scene, ne fanno l'anteprima di giorno e di notte e scrivono `www/scene.js` controllando che dentro ci siano solo forme. Per cambiare una scena si corregge il disegno e si rigenera il file |
+| Scene d'Italia | `www/scene.js` | 54 scene per il disegno in alto (monumenti e paesaggi fuori dal Lazio), l'elenco dei luoghi dove vale ogni scena, le scene di ogni zona, il giro d'Italia che scorre ad app vuota e, in fondo, i luoghi chiesti al meteo. Disegni originali di Claude, fatti il 27/12/2026 per quest'app. File generato: non si ritocca a mano |
+| Disegni delle scene | `strumenti/scene/disegni.py`, `attrezzi.py` | I disegni, una funzione per scena, e le forme di base con cui sono fatti. Scritti da Claude il 27/12/2026, senza codice di altri. I colori delle finestre (`FINESTRE`) sono quelli che di notte l'app accende: non vanno usati per tetti, scafi o altro |
+| Luoghi delle scene e del meteo | `strumenti/scene/dove.py` | Dove vale ogni scena (370 luoghi), le scene di ogni zona, l'ordine del giro d'Italia, il luogo di ogni scena e i 43 luoghi in più chiesti al meteo |
+| Generatore | `strumenti/scene/genera.py` | Scrive `www/scene.js` dai due file sopra e si ferma se in una scena trova qualcosa che non è una forma (script, collegamenti, immagini). Basta Python 3. Uso: `python3 strumenti/scene/genera.py` |
+| Anteprime | `strumenti/scene/anteprima.py`, `foglio.py` | Immagini di prova delle scene, di giorno e di notte, e il foglio con tutte le scene e i nomi. Prendono stile e scene del Lazio da `www/index.html`. Serve Playwright con Chromium (Apache 2.0), solo sul computer di chi disegna |
+| Copertura del meteo | `strumenti/scene/copertura.py` | Dice quante fermate hanno un luogo del meteo entro 45 km e, con `--proponi`, quali luoghi aggiungere. Il 28/12/2026: 109 luoghi, resta fuori lo 0,78% delle fermate |
 
 ## Sicurezza
 
@@ -57,7 +61,8 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | Strumento | A cosa serve | Fonte | Licenza | Versione |
 |---|---|---|---|---|
 | minotor | Calcolo dei percorsi, nell'app e nella preparazione degli orari | npm, github.com/aubryio/minotor | MIT | 13.0.5 |
-| Capacitor (core, android, cli) | App Android | npm, capacitorjs.com | MIT | 8.5.3 |
+| Capacitor (core, android) | App Android: la parte che finisce nell'app | npm, capacitorjs.com | MIT | 8.5.3 |
+| Capacitor (cli) | Attrezzo che costruisce l'app Android: resta sul computer di chi la costruisce, non entra nell'app | npm, capacitorjs.com | MIT | 8.7.2 (dal 28/12/2026: la 8.5.3 si portava dietro programmi con difetti noti, `tar` e `uuid`) |
 | @capacitor/app | Tasto indietro nell'app Android | npm | MIT | 8.1.3 |
 | overturemaps | Scarica i luoghi di Overture Maps | pip, overturemaps.org | MIT | 2.2.0 |
 | shapely | Dice in quale comune cade un punto; alleggerisce i tracciati delle linee | pip | BSD 3-Clause | 2.2.0 |
@@ -68,12 +73,14 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 
 Sono installati solo nel progetto, con la versione esatta, senza aggiornamento automatico.
 
+Le versioni esatte di tutto ciò che serve per costruire l'app Android, comprese quelle dei programmi che Capacitor si porta dietro, sono in `android/package-lock.json`. Controllo dei difetti noti: `npm audit` nella cartella principale e in `android/` (il 28/12/2026: nessuno).
+
 ## Servizi che l'app interroga mentre la usi
 
 | Servizio | Per cosa | Condizioni |
 |---|---|---|
 | GitHub Pages (questo repository) | Orari e dati aggiornati; `versione.json` dice all'app Android se ne esiste una più nuova | file uguali per tutti |
-| Open-Meteo | Meteo nel disegno e avviso di maltempo | CC BY 4.0, sempre le stesse zone |
+| Open-Meteo | Meteo nel disegno e avviso di maltempo, in tutta Italia | dati CC BY 4.0; servizio gratuito solo per usi non commerciali, meno di 10.000 richieste al giorno, 5.000 l'ora e 600 al minuto per indirizzo di rete; l'app chiede sempre lo stesso elenco di 109 luoghi, all'avvio e ogni mezz'ora, e dopo un «troppe richieste» aspetta due ore |
 | BusOne, `proxy.busone.app/trenitalia/siri-et.xml` | Binario e ritardo dei treni Trenitalia, nei percorsi e nel tabellone delle stazioni | gratis per privati ed enti senza scopo di lucro, solo usi non commerciali, con attribuzione; le altre organizzazioni devono chiedere il consenso scritto |
 | routing.openstreetmap.de (FOSSGIS) | Strada in auto, solo se la chiedi | partenza e arrivo vengono inviati al servizio |
 | tile.openstreetmap.org | Sfondo della cartina delle linee, solo quando la apri | © OpenStreetMap contributors (ODbL); regole d'uso delle tessere: indirizzo unico, attribuzione visibile, niente tessere scaricate in anticipo o tenute da parte; l'app Android si presenta come «ItaliaMobilita» |
