@@ -617,11 +617,15 @@ const oggiG = () => { const d = oraItalia(), o = iso(d); if (giorni.includes(o))
 const posizione = (k, fatto, errore) => { const no = () => errore(L('Posizione non disponibile. Consenti l’accesso alla posizione oppure scrivi il paese o la fermata.')); if (!navigator.geolocation) return no(); navigator.geolocation.getCurrentPosition(p => { scelta[k] = [L('La mia posizione'), 'Centri', p.coords.latitude, p.coords.longitude]; $(k).value = scelta[k][0]; fatto(); }, no, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }); };
 $('gps').addEventListener('click', () => posizione('da', () => scelta.a && cerca(), t => { $('ris').innerHTML = avviso(t); }));
 $('gps2').addEventListener('click', () => posizione('vq', vicini, t => { $('vr').innerHTML = avviso(t); }));
-let vqVuoto = false, giroV = 0;
-$('v-az').addEventListener('click', () => { giroV++; vqVuoto = true; scelta.vq = null; $('vq').value = ''; $('vr').innerHTML = ''; riposo(); });
+let giroV = 0;
+// la scheda Vicino si apre vuota: l'app non ci scrive nessun luogo. Si riempie solo quando chi la usa sceglie un luogo o tocca «Usa la mia posizione»,
+// e torna vuota con «Azzera» o cancellando il testo del campo
+const vuotaVicino = () => { giroV++; scelta.vq = null; $('vr').innerHTML = ''; riposo(); ricorda(); };
+$('v-az').addEventListener('click', () => { $('vq').value = ''; vuotaVicino(); });
+$('vq').addEventListener('input', () => { if (scelta.vq && !$('vq').value.trim()) vuotaVicino(); });
 async function vicini() {
-  if (!scelta.vq) { if (vqVuoto && !scelta.da) { $('vr').innerHTML = ''; return riposo(); } scelta.vq = scelta.da || luoghi[0]; $('vq').value = scelta.vq[0]; }
-  vqVuoto = false; const mia = ++giroV, R = $('vr'); R.innerHTML = attesa();
+  if (!scelta.vq) return vuotaVicino();
+  ricorda(); const mia = ++giroV, R = $('vr'); R.innerHTML = attesa();
   scenari([sl(scelta.vq[2], scelta.vq[3])]); const x = await chiedi({ giorno: oggiG(), cosa: 'vicino', da: scelta.vq, min: adesso(), zona: zonaV = zonaDi(scelta.vq) }); if (mia !== giroV) return; if (x.errore) { R.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
   const sz = senzaZona(x.manca), l = x.dati.map(v => ({ ...v, ...scomponi(v.nome, v.tipo) })); if (!l.length) { testata([]); R.innerHTML = sz + avviso(L('Nessuna partenza entro circa 1 km nel resto della giornata.')); return; }
   testata([...new Map(l.map(t => [quale(t) + colore(t), { ...t, bus: 1 }])).values()].slice(0, 4));
@@ -1379,12 +1383,12 @@ leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 18e5); 
     const caldo = window.claude?.hot;
     if (caldo) {
       const taglia = l => Array.isArray(l) ? l.slice(0, 8) : null;
-      ricorda = () => caldo.snapshot?.(() => ({ da: taglia(scelta.da), a: taglia(scelta.a), g: $('g').value, o: $('o').value, arrivo: verso === 'arrivo', primo, scheda: document.querySelector('nav [aria-current=page]')?.dataset.v || 'percorso' })); ricorda();
+      ricorda = () => caldo.snapshot?.(() => ({ da: taglia(scelta.da), a: taglia(scelta.a), vq: taglia(scelta.vq), g: $('g').value, o: $('o').value, arrivo: verso === 'arrivo', primo, scheda: document.querySelector('nav [aria-current=page]')?.dataset.v || 'percorso' })); ricorda();
       const riprendi = s => {
         const buono = l => Array.isArray(l) && typeof l[0] === 'string' && Number.isFinite(l[2]) && Number.isFinite(l[3]); if (!s || typeof s !== 'object') return;
         if (giorni.includes(s.g)) $('g').value = s.g; if (/^\d\d:\d\d$/.test(s.o || '')) $('o').value = s.o; if (s.arrivo) $('m-a').click();
         if (typeof s.primo === 'string' && [...$('primo').options].some(x => x.value === s.primo)) $('primo').value = primo = s.primo;
-        for (const k of ['da', 'a']) if (buono(s[k])) scegli(k, s[k]);
+        for (const k of ['da', 'a', 'vq']) if (buono(s[k])) scegli(k, s[k]);
         if (['vicino', 'linee', 'navette', 'info'].includes(s.scheda)) document.querySelector(`nav [data-v=${s.scheda}]`).click(); else if (scelta.da && scelta.a) cerca();
       };
       if (caldo.ready) caldo.ready(riprendi); else riprendi(caldo.data ?? {});
