@@ -1,5 +1,5 @@
 {
-"_": "Cataloghi gia' guardati uno per uno il 26/12/2026: catalogo.py aggiunge da solo soltanto cio' che non e' in questo elenco. «nap»: file NeTEx di livello 1 del Punto di accesso nazionale, con il numero che avevano; «transitous»: fonti italiane di Transitous.",
+"_": "Cataloghi gia' guardati uno per uno il 26/12/2026: catalogo.py aggiunge da solo soltanto cio' che non e' in questo elenco. «nap»: file NeTEx di livello 1 del Punto di accesso nazionale, con il numero che avevano; «transitous»: fonti italiane di Transitous. Il 28/12/2026 Transitous ha messo in elenco venti archivi di BusOne: tredici sono gli stessi che scarichiamo gia' come bo_NOME (catalogo.py li riconosce dall'indirizzo); guardati e lasciati fuori «italo» (lo prendiamo dalla fonte originale, CC BY 4.0), «Emilia-Romagna-TPER» (Tper si prende dal sito ufficiale, fonti.json «indirizzi») e «Puglia-Foggia-ATAF» (ATAF Foggia e' gia' dentro bo_puglia).",
 "giorno": "2026-12-26",
 "nap": {
 "AZ-003_L1.xml.gz": 1513215,
@@ -401,6 +401,9 @@
 "liguria-riviera-transporti",
 "skyalps",
 "trenitalia",
-"trenitalia"
+"trenitalia",
+"italo",
+"Emilia-Romagna-TPER",
+"Puglia-Foggia-ATAF"
 ]
 }

@@ -100,12 +100,15 @@ SOLO = set(filter(None, os.environ.get('SOLO_FONTI', '').split(',')))   # per le
 if SOLO: TUTTE = [f for f in TUTTE if f in SOLO]
 LOCALI = [f if f.startswith('bo_') or f in FONTI['dirette'] else 'it_' + f for f in TUTTE if not f.startswith('nap_')]
 for x in ['eu_flixbus', 'eu_blablacar-bus', 'it_Toscana-Toremar', 'it_Sardegna-Ferries-Collegamenti-isole-minori'] + LOCALI:
-    motivo = ''
-    try:
-        b = prendi(FONTI['dirette'].get(x) or (f'https://proxy.busone.app/{x[3:]}/gtfs.zip' if x.startswith('bo_') else f'https://api.transitous.org/gtfs/{x}.gtfs.zip'))
-        if b[:2] == b'PK': scrivi(f'{D}/{x}.zip', b); print(x, len(b))
-        else: motivo = 'il file ricevuto non e\' uno zip'; print(x, 'non disponibile:', motivo)
-    except Exception as e: motivo = 'non risponde: ' + str(e)[:80]; print(x, 'non disponibile:', e)
+    # Di solito l'indirizzo e' uno. Le fonti che prendiamo da chi le pubblica (fonti.json, «indirizzi») hanno anche un ripiego, l'archivio di
+    # Transitous: puo' essere piu' vecchio della copia tenuta, quindi si prova solo quando la copia tenuta non c'e' (fonti.indirizzi)
+    primi, ripiego = fonti.indirizzi(FONTI, x, prendi); motivo = '' if primi else 'il sito di chi pubblica non risponde'
+    for u in primi + ([] if os.path.exists(f'{TEN}/{x}.zip') else ripiego):
+        try:
+            b = prendi(u)
+            if b[:2] == b'PK': scrivi(f'{D}/{x}.zip', b); print(x, len(b), *(['(dal ripiego)'] if u not in primi else [])); motivo = ''; break
+            motivo = 'il file ricevuto non e\' uno zip'; print(x, 'non disponibile:', motivo)
+        except Exception as e: motivo = 'non risponde: ' + str(e)[:80]; print(x, 'non disponibile:', e)
     chiudi(x, motivo)
 # Punto di accesso nazionale: file NeTEx di livello 1 di Regioni e aziende, uno al secondo, convertiti subito in GTFS (netex.py).
 # Un file scaduto resta con il suo ultimo orario (netex.py e proroga.py). Se una fonte arriva vuota o non risponde resta la copia tenuta;

@@ -12,9 +12,9 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | `scarica.py` | Scarica gli orari pubblici (Astral, Roma, Cotral, Trenitalia, Italo, FlixBus, BlaBlaCar Bus, navi, aziende delle altre città, Punto di accesso nazionale) e tiene l'ultima copia buona di ogni fonte: se una notte una fonte non risponde o il file nuovo non vale ancora, resta quella |
 | `guardia.py` | Il guardiano delle fonti: ferma i file che da una notte all'altra hanno perso più di metà delle corse o delle fermate, quelli vuoti e quelli con le fermate fuori posto; resta la copia buona e la fonte va «in verifica». Un cambio che si ripete uguale per tre notti è vero e passa da solo; i file vuoti o fuori posto no. Si prova con `guardia.py --autotest` |
 | `tieni_zona.py` | Se una zona non si riesce a preparare nemmeno al secondo tentativo, riprende dal sito la copia pubblicata la notte prima: la zona non sparisce dall'app |
-| `fonti.py` | Dà agli altri script l'elenco delle fonti: `fonti.json` più quelle trovate da `catalogo.py` nella notte |
-| `catalogo.py` | Legge il catalogo del Punto di accesso nazionale e l'elenco italiano di Transitous e aggiunge da solo le fonti nuove (solo aziende che non abbiamo già; da Transitous solo con licenza aperta scritta) |
-| `catalogo_visti.json` | Fonti dei due cataloghi già guardate una per una il 26/12/2026: `catalogo.py` non le aggiunge da solo |
+| `fonti.py` | Dà agli altri script l'elenco delle fonti (`fonti.json` più quelle trovate da `catalogo.py` nella notte) e l'indirizzo da cui scaricare ogni archivio: di solito uno; per le fonti dell'elenco «indirizzi» quello di chi le pubblica, con la versione più recente letta dalla sua pagina, e l'archivio di Transitous come ripiego |
+| `catalogo.py` | Legge il catalogo del Punto di accesso nazionale e l'elenco italiano di Transitous e aggiunge da solo le fonti nuove (solo aziende che non abbiamo già; da Transitous solo con licenza aperta scritta). Riconosce dall'indirizzo gli archivi di BusOne che abbiamo già con un altro nome e segnala le fonti nostre che Transitous non elenca più |
+| `catalogo_visti.json` | Fonti dei due cataloghi già guardate una per una il 26/12/2026 (e il 28/12/2026 per gli archivi di BusOne entrati nell'elenco di Transitous): `catalogo.py` non le aggiunge da solo |
 | `proroga.py` | Quando un orario pubblicato finisce sceglie, per ogni giorno successivo, un giorno di riferimento dello stesso tipo dentro l'ultimo orario: le linee restano e l'app avvisa. Dal 28/12/2026 fa lo stesso al contrario quando un'azienda ha pubblicato solo l'orario che parte più avanti: le linee ci sono già e l'app avvisa che l'orario è in vigore da quel giorno |
 | `novita.py` | Confronta le linee di stanotte con quelle delle notti prima e trova linee nuove, tornate o senza corse, fermate aggiunte o non più servite |
 | `stato.py` | Riassume per l'app e per la pagina del lavoro su GitHub: orari finiti e tenuti online, fonti rimaste con la copia di prima, fonti in verifica, fonti nuove, zone non preparate, novità, cose che gli script non sanno trattare. Scrive anche l'elenco pubblico delle fonti con le condizioni d'uso dichiarate (`dati/fonti.json` e `dati/fonti.html`) |
@@ -22,7 +22,7 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | `air_campania.py` | Corregge i giorni di servizio di AIR Campania con i quadri orari PDF dell'azienda (corse scolastiche, vacanze, vigilie) |
 | `calendario_campania.json` | Calendario scolastico della Campania, feste e riduzioni serali di AIR: da aggiornare a mano |
 | `tracciati.py` | Prepara i tracciati delle linee per la cartina dai file delle aziende, alleggeriti e divisi in otto file per zona |
-| `fonti.json` | Elenco delle fonti degli orari locali, zona per zona: da dove si scaricano, in che ordine si leggono, come si chiamano nell'app |
+| `fonti.json` | Elenco delle fonti degli orari locali, zona per zona: da dove si scaricano, in che ordine si leggono, come si chiamano nell'app. La voce «indirizzi» elenca le fonti prese da chi le pubblica invece che da Transitous (Tper, GrandaBus, autobus della Regione Piemonte) |
 | `giorni_utili.py` | Dice da quale giorno e per quanti giorni gli orari sono completi |
 | `prepara_gtfs.py` | Unisce gli orari in un archivio solo: il Lazio, oppure una delle dieci zone d'Italia; toglie le corse che due fonti pubblicano uguali; raccoglie i tracciati delle linee; scrive a parte (`.ferme.json`) le fermate pubblicate dalle aziende ma senza corse nei giorni preparati, perché restino cercabili |
 | `genera_orari.mjs` | Trasforma l'archivio nei file compatti che l'app legge (usa minotor) |
@@ -112,6 +112,8 @@ Le versioni esatte di tutto ciò che serve per costruire l'app Android, comprese
 |---|---|---|
 | Punto di accesso nazionale, `www.cciss.it/nap` | Orari NeTEx di Regioni e aziende (elenco in `fonti.json`, voce `nap`) | un file al secondo; dopo quattro errori di fila restano le copie tenute; il catalogo si legge una volta per notte (tre richieste) |
 | `aircampania.it/linee-e-orari` | Quadri orari PDF di AIR Campania, per correggere il calendario | la pagina una volta per notte; i PDF una volta sola, uno al secondo |
+| Tper, `solweb.tper.it` (dati aperti, CC BY 3.0 IT) | Orari GTFS di Bologna, Ferrara e Marconi Express, dal 28/12/2026 | la pagina dei dati aperti una volta per notte, per leggere la versione più recente; poi un file per archivio (tre) |
+| Regione Piemonte, `api.smartdatanet.it` | Orari GTFS degli autobus del Piemonte, dal 28/12/2026 | un file per notte; se non risponde resta la copia tenuta (da questo ambiente di prova non risponde: da verificare nel riepilogo della notte) |
 
 ## Attività programmate
 

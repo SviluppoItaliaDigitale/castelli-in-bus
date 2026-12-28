@@ -34,7 +34,11 @@ jobs:
         id: oggi
         run: |
           G=$(curl -sf --max-time 30 https://sviluppoitaliadigitale.github.io/castelli-in-bus/dati/aggiornato.json | python3 -c 'import json,sys; d=json.load(sys.stdin); print("" if d.get("mancano") else d["giorno"])' 2>/dev/null || true)
-          if [ "$EVENTO" = schedule ] && [ "$G" = "$(TZ=Europe/Rome date +%F)" ]; then echo "fatto=1" >> "$GITHUB_OUTPUT"; echo "Dati di oggi già online e completi: non serve rifare."; fi
+          # «giorno» è il giorno in cui i dati sono stati pubblicati. Un giro partito prima di mezzanotte e finito dopo pubblica con il giorno nuovo
+          # orari che cominciano dal giorno prima: per questo si guarda anche il primo giorno degli orari (giorni.json). Se non si legge, si rifà.
+          P=$(curl -sf --max-time 30 https://sviluppoitaliadigitale.github.io/castelli-in-bus/dati/giorni.json | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])' 2>/dev/null || true)
+          OGGI=$(TZ=Europe/Rome date +%F)
+          if [ "$EVENTO" = schedule ] && [ "$G" = "$OGGI" ] && [ "$P" = "$OGGI" ]; then echo "fatto=1" >> "$GITHUB_OUTPUT"; echo "Dati di oggi già online e completi: non serve rifare."; fi
       - name: Tiene attivo l'aggiornamento automatico
         # GitHub spegne i lavori programmati dopo 60 giorni senza modifiche al repository: riattivarlo ogni notte lo evita
         run: gh api -X PUT "repos/$GH_REPO/actions/workflows/orari.yml/enable" || true

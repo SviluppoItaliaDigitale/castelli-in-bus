@@ -6,7 +6,8 @@
   ci sono gia' adesso con quell'orario (proroga.py) e l'app lo dice a chi cerca un viaggio prima di quel giorno;
 - tenute: le fonti che stanotte non sono arrivate e sono rimaste con la copia delle notti prima (scarica.py);
 - nuove, da_valutare: le fonti trovate nei cataloghi (catalogo.py);
-- avvisi: cose che gli script non sanno ancora trattare (corse a frequenza, coincidenze vietate); saltate: le zone che stanotte non sono riuscite;
+- avvisi: cose che gli script non sanno ancora trattare (corse a frequenza, coincidenze vietate) e fonti nostre sparite dall'elenco di Transitous;
+  saltate: le zone che stanotte non sono riuscite;
 - in_verifica: le fonti fermate dal guardiano (guardia.py) perche' il file nuovo e' cambiato troppo o non e' valido.
 Scrive anche fonti.json, l'elenco pubblico delle fonti degli orari locali con le condizioni d'uso dichiarate da chi le pubblica,
 e il riassunto nella pagina del lavoro su GitHub. Uso: stato.py cartella_di_lavoro uscita.json"""
@@ -27,6 +28,8 @@ tenute = leggi(f'{D}/tenute.json', {}); A = leggi(f'{D}/fonti-auto.json', {}); N
 # fonti fermate dal guardiano (guardia.py): hanno la copia buona di prima ma non sono fonti «che non hanno risposto»
 verifica = leggi(f'{D}/in-verifica.json', {}); tenute = {k: v for k, v in tenute.items() if k not in verifica}
 avvisi = sorted({a for f in glob.glob(f'{D}/*.zip.avvisi.json') for a in leggi(f, [])})
+# fonti nostre che Transitous non elenca piu' (catalogo.py): il suo archivio non si aggiorna piu', va trovato un altro indirizzo
+avvisi += [f'Transitous non elenca più la fonte {x}: resta l\'ultima copia, serve un altro indirizzo (fonti.json, «indirizzi»)' for x in A.get('sparite') or []]
 def elenco(f):
     try: return sorted(set(open(f, encoding='utf8').read().split()))
     except Exception: return []
@@ -45,6 +48,8 @@ try:
             return dict(z=z, n=nome, o='Punto di accesso nazionale', l=c[0] or 'non dichiarate', u='https://www.cciss.it/nap/mmtis/public/catalog/Asset')
         if k.startswith('bo_'): return dict(z=z, n=nome, o='BusOne', l='uso non commerciale, citando BusOne e la fonte originale', u='https://busone.app')
         if k in F['dirette']: return dict(z=z, n=nome, o='sito di chi pubblica', l='vedi il sito', u=F['dirette'][k])
+        if k in (F.get('indirizzi') or {}):   # nome di Transitous, ma scaricata da chi la pubblica: origine e condizioni sono scritte in fonti.json
+            i = F['indirizzi'][k]; return dict(z=z, n=nome, o=i.get('origine') or 'sito di chi pubblica', l=i.get('licenza') or 'vedi il sito', u=i.get('sito') or i['indirizzo'])
         c = CT.get(k) or ['', '']
         # molte fonti di Transitous sono preparate da BusOne, che le concede solo per usi non commerciali: lo dice il testo di attribuzione
         return dict(z=z, n=nome, o='Transitous', l=c[0] or ('uso non commerciale, citando BusOne e la fonte originale' if 'busone' in c[1].lower() else 'non dichiarata'), a=c[1], u='https://github.com/public-transport/transitous/blob/main/feeds/it.json')

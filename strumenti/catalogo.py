@@ -4,6 +4,9 @@
 - un file del catalogo che usiamo ha cambiato numero: per stanotte si usa il numero nuovo;
 - nel catalogo c'e' un file NeTEx di livello 1 mai visto: si aggiunge alla zona della sua Regione, solo per le aziende che non abbiamo gia';
 - Transitous ha una fonte italiana nuova con licenza aperta scritta: si aggiunge allo stesso modo; se la licenza non e' scritta si segnala e basta.
+  Non e' nuova una fonte che Transitous prende da BusOne e che noi scarichiamo gia' da BusOne con un altro nome (bo_NOME): stesso indirizzo, stesso file;
+- una fonte nostra con il nome di Transitous non e' piu' nell'elenco di Transitous: il suo archivio non si aggiornera' piu'. Si segnala («sparite»),
+  perche' serve un altro indirizzo (fonti.json, «indirizzi»); intanto scarica.py tiene l'ultima copia buona.
 I file gia' guardati uno per uno (catalogo_visti.json) non si aggiungono: quelli lasciati fuori ripetono fonti che abbiamo gia'.
 Se un catalogo non risponde, per quella parte resta tutto com'e'. Uso: catalogo.py cartella_di_lavoro"""
 import json, os, re, sys, time, urllib.request
@@ -17,6 +20,8 @@ APERTE = {'CC-BY-4.0', 'CC-BY-3.0', 'CC0-1.0', 'IODL-2.0'}     # licenze che chi
 # condizioni d'uso che il catalogo nazionale dichiara per ogni file (attributo «licence»): entrano da sole solo le fonti che non chiedono licenza ne' contratto
 LIBERE_NAP = {'no_licence_no_contract'}
 MASSIMO = 30                                                    # fonti aggiunte da sole in una notte, al massimo
+# archivi di Transitous che scarica.py prende sempre, anche se non sono in una zona di fonti.json
+FISSE = ('Lazio-Cotral', 'Lazio-Cotral-Ferrovie', 'trenitalia', 'Toscana-Toremar', 'Sardegna-Ferries-Collegamenti-isole-minori')
 
 def zona_di(testo):
     for w in re.split(r'[^a-z]+', (testo or '').lower()):
@@ -41,7 +46,7 @@ def file_l1(nap):
 
 def confronta(F, visti, l1, transitous):
     """Da cataloghi letti e file gia' visti: le fonti da aggiungere stanotte e i numeri cambiati. Non tocca la rete."""
-    A = dict(zone={}, solo_nuove=[], nap={}, nomi={}, nuove=[], da_valutare=[], numeri=[])
+    A = dict(zone={}, solo_nuove=[], nap={}, nomi={}, nuove=[], da_valutare=[], numeri=[], sparite=[])
     if l1 is not None:
         per_file = {x['file']: x for x in l1}; file_di = {i: f for f, i in visti['nap'].items()}
         for nome, i in F['nap'].items():          # un file che usiamo e' stato caricato di nuovo con un altro numero
@@ -56,14 +61,19 @@ def confronta(F, visti, l1, transitous):
             if z is None or x.get('condizioni', 'no_licence_no_contract') not in LIBERE_NAP or len(A['nuove']) >= MASSIMO: A['da_valutare'].append(voce); continue
             A['zone'].setdefault(z, []).append(nome); A['solo_nuove'].append(nome); A['nap'][nome] = x['id']; A['nuove'].append(voce)
     if transitous is not None:
-        gia = set(visti['transitous']) | {f for v in F['zone'].values() for f in v}
+        gia = set(visti['transitous']) | {f for v in F['zone'].values() for f in v}; altrove = F.get('indirizzi') or {}
+        # gli indirizzi da cui scarichiamo gia': gli archivi di BusOne (bo_NOME) e quelli dell'elenco «indirizzi»
+        nostri = {f'https://proxy.busone.app/{f[3:]}/gtfs.zip' for v in F['zone'].values() for f in v if f.startswith('bo_')} | {x.get('indirizzo') for x in altrove.values()}
         for s in transitous:
             n = s.get('name') or ''
             if not n or n in gia or s.get('spec', 'gtfs') != 'gtfs' or s.get('skip') or re.search(r'flex|plane|rt$', n, re.I): continue
+            if s.get('url') and s['url'] in nostri: continue     # lo stesso file che scarichiamo gia' con un altro nome
             lic = (s.get('license') or {}).get('spdx-identifier') or ''; z = zona_di(n.split('-')[0])
             voce = dict(nome=n, origine='Transitous', regione=n.split('-')[0], zona=z, licenza=lic, attribuzione=(s.get('license') or {}).get('attribution-text') or '')
             if z is None or lic not in APERTE or len(A['nuove']) >= MASSIMO: A['da_valutare'].append(voce); continue
             A['zone'].setdefault(z, []).append(n); A['solo_nuove'].append(n); A['nuove'].append(voce)
+        elenco = {s.get('name') for s in transitous}
+        A['sparite'] = sorted({f for f in [*FISSE, *(f for v in F['zone'].values() for f in v)] if not f.startswith(('bo_', 'nap_')) and f not in F['dirette'] and f not in altrove and f not in elenco})
     return A
 
 if __name__ == '__main__':
@@ -83,4 +93,5 @@ if __name__ == '__main__':
     for x in A['numeri']: print('  numero cambiato nel catalogo:', x, '->', A['nap'][x])
     for x in A['nuove']: print('  fonte nuova aggiunta da sola:', x['nome'], '|', x['origine'], '|', x['regione'], '| zona', x['zona'])
     for x in A['da_valutare']: print('  fonte nuova da valutare a mano:', x['nome'], '|', x['origine'], '|', x.get('regione'), '|', x.get('licenza', ''))
-    print('catalogo:', len(A['nuove']), 'fonti nuove aggiunte,', len(A['da_valutare']), 'da valutare,', len(A['numeri']), 'numeri cambiati')
+    for x in A['sparite']: print('  fonte nostra che Transitous non elenca piu\' (serve un altro indirizzo):', x)
+    print('catalogo:', len(A['nuove']), 'fonti nuove aggiunte,', len(A['da_valutare']), 'da valutare,', len(A['numeri']), 'numeri cambiati,', len(A['sparite']), 'sparite dall\'elenco di Transitous')
