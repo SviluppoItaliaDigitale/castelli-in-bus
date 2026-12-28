@@ -396,6 +396,15 @@ function carta(v, titolo, i) {
 const attesa = () => `<p class="stato">${L('Caricamento…')}</p>`;
 const avviso = t => `<p class="avv">${t}</p>`;
 // i mezzi locali di una zona non si sono scaricati: i risultati ci sono lo stesso (treni e linee nazionali), ma va detto
+// Capodanno 2027, Metromare (Roma-Lido): ultimo treno alle 21 del 31/12, poi bus sostitutivi fino alle 2 (avviso Cotral A6189), che negli
+// orari aperti non ci sono. Vale solo quella notte, per chi parte o arriva lungo la linea: si puo' togliere dal 2 gennaio 2027
+function avvisoCapodanno(g, min) {
+  if (!(g === '2026-12-31' && min >= 20 * 60 || g === '2027-01-01' && min < 3 * 60)) return '';
+  if (![scelta.da, scelta.a].some(p => p[2] > 41.70 && p[2] < 41.877 && p[3] > 12.26 && p[3] < 12.485)) return '';
+  const it = document.documentElement.lang.startsWith('it');
+  return avviso((it ? 'Notte di Capodanno, Metromare: ultimo treno alle 21:00 del 31 dicembre. Dalle 21:30 alle 02:00 bus sostitutivi ogni 30 minuti da Porta San Paolo e da Cristoforo Colombo. Questi bus non sono nei percorsi qui sotto.' : 'New Year’s Eve, Metromare line: last train at 21:00 on 31 December. From 21:30 to 02:00 replacement buses every 30 minutes from Porta San Paolo and Cristoforo Colombo. These buses are not included in the routes below.')
+    + ' <a href="https://cotralspa.it/modifiche-al-servizio/?newsId=A6189" target="_blank" rel="noopener">' + (it ? 'Avviso Cotral' : 'Cotral notice') + '</a>');
+}
 const senzaZona = m => Array.isArray(m) && m.length ? avviso(L('Non riesco a scaricare i mezzi locali di {z}: per ora vedi solo treni e linee nazionali. Controlla la connessione e riprova.', { z: m.map(k => esc(NOMI_ZONE[k] || k)).join(', ') })) : '';
 
 async function cerca(ev) {
@@ -444,7 +453,7 @@ async function cerca(ev) {
   trovati = l; testata(sard ? [{ bus: 1, tipo: 4, ente: L('Navi') }] : l[0]?.tratti || []); scenePercorso(l[0]?.tratti || []);
   const nota = l.length || sard ? '' : avviso(L(primo ? 'Nessun percorso inizia con questo mezzo: provane un altro.' : 'Nessun collegamento trovato negli orari che abbiamo. Non vuol dire che non ci siano mezzi: prova un altro orario o una fermata vicina, oppure chiedi all’azienda.'));
   const vicino = x.metri <= 2500 ? `<article class="p"><h3>${L('a piedi')}</h3><div class="or"><b>${minuti(Math.max(1, Math.round(x.metri / 75)))}</b><span>${(x.metri / 1000).toLocaleString(LOC, { maximumFractionDigits: 1 })} km</span></div></article>` : '';
-  const t = motivi(l); if (chiave && l.length) t[0] = L(ordina)[0].toUpperCase() + L(ordina).slice(1); R.innerHTML = senzaZona([...manca]) + avvisoScioperi(g) + maltempo(h * 60 + m) + voli(scelta.da, scelta.a) + busDiretti(scelta.da, scelta.a, h * 60 + m) + nota + (l.length || lontani ? '' : taxi([scelta.da[2], scelta.da[3]], [scelta.a[2], scelta.a[3]], 'Per questo tratto non abbiamo trovato mezzi pubblici: puoi farlo in taxi.')) + vicino + l.map((v, i) => carta(v, t[i], i)).join('') + altre(l) + isole() + inAereo() + inAuto() + lunghi() + (STATO || !l.length ? '' : `<p class="stato" style="font-size:14px">${L('Non riesco a controllare se questi orari sono ancora in vigore: verifica con l’azienda.')}</p>`) + `<p class="stato" style="font-size:14px">${L('Orari e prezzi sono indicativi: non siamo responsabili di errori di alcun genere.')}</p>`;
+  const t = motivi(l); if (chiave && l.length) t[0] = L(ordina)[0].toUpperCase() + L(ordina).slice(1); R.innerHTML = avvisoCapodanno(g, h * 60 + m) + senzaZona([...manca]) + avvisoScioperi(g) + maltempo(h * 60 + m) + voli(scelta.da, scelta.a) + busDiretti(scelta.da, scelta.a, h * 60 + m) + nota + (l.length || lontani ? '' : taxi([scelta.da[2], scelta.da[3]], [scelta.a[2], scelta.a[3]], 'Per questo tratto non abbiamo trovato mezzi pubblici: puoi farlo in taxi.')) + vicino + l.map((v, i) => carta(v, t[i], i)).join('') + altre(l) + isole() + inAereo() + inAuto() + lunghi() + (STATO || !l.length ? '' : `<p class="stato" style="font-size:14px">${L('Non riesco a controllare se questi orari sono ancora in vigore: verifica con l’azienda.')}</p>`) + `<p class="stato" style="font-size:14px">${L('Orari e prezzi sono indicativi: non siamo responsabili di errori di alcun genere.')}</p>`;
   giornoT = gg; rtFino = Date.now() + 20 * 60000; tempoReale().catch(() => {});
   const u = [[scelta.da, scelta.a], ...(mem.get('recenti') || []).filter(r => !(r[0][0] === scelta.da[0] && r[1][0] === scelta.a[0]))].slice(0, 4); mem.set('recenti', u);
 }
