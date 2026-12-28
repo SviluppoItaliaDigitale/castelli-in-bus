@@ -1,7 +1,7 @@
 # Controllo settimanale del lavoro notturno: le istruzioni dell'attività programmata
 
 Cosa c'è qui: il testo che Claude riceve ogni lunedì alle 9:37 (ora italiana) per controllare il lavoro notturno. L'attività sta nell'account Claude di Alessandro, non in questo repository: qui c'è solo una copia da leggere, senza l'identificativo del documento privato degli appunti.
-Se si cambia il testo dell'attività, va aggiornata anche questa copia (ultimo aggiornamento: 27/12/2026).
+Se si cambia il testo dell'attività, va aggiornata anche questa copia (ultimo aggiornamento: 28/12/2026).
 
 ---
 
@@ -27,6 +27,14 @@ PASSO 1 — Com'è andata la settimana
   · avvisi: casi che gli script non sanno ancora trattare (corse a frequenza, coincidenze vietate). Riferiscili ad Alessandro con il nome dell'azienda.
   · nuove e da_valutare: fonti aggiunte da sole dai cataloghi e fonti da valutare a mano per le condizioni d'uso.
 
+PASSO 1 bis — Difetti noti nei programmi usati (solo lettura)
+Aggiunto il 28/12/2026 con il sì di Alessandro. Un «difetto noto» è un errore di sicurezza già pubblicato in un programma di altri che usiamo.
+- Programmi npm: nella cartella principale del repository e poi in android/ esegui npm audit --package-lock-only. Legge solo i file delle versioni e non installa nulla. Se va tutto bene risponde «found 0 vulnerabilities».
+- Programmi Python del lavoro notturno: le versioni esatte sono in .github/workflows/orari.yml, alla riga di pip install. Installali uguali in una cartella di prova (python3 -m venv /tmp/difetti, poi /tmp/difetti/bin/pip install --quiet con gli stessi pacchetti e le stesse versioni) e per ogni riga di /tmp/difetti/bin/pip list --format=json leggi con curl https://pypi.org/pypi/NOME/VERSIONE/json: il campo «vulnerabilities» elenca i difetti noti di quella versione e «fixed_in» la versione che li corregge.
+- Avvisi di GitHub: gh api "repos/SviluppoItaliaDigitale/castelli-in-bus/dependabot/alerts?state=open". Se risponde che gli avvisi sono spenti non è un errore: li accende Alessandro dalle impostazioni del repository; tu non puoi e non devi provarci. Bastano i due controlli sopra.
+- Lo stato dell'ultimo controllo è in .claude/strumenti.md, sezione «Difetti noti nei programmi usati»: leggila prima e aggiornala dopo (data e che cosa hai trovato).
+- Non aggiornare e non togliere nessun programma da solo: un aggiornamento si fa con Alessandro, con tutte le prove dell'app. Per ogni difetto nuovo scrivi nel resoconto, in parole semplici: quale programma e quale versione; dove sta (dentro l'app: minotor, @capacitor/core, @capacitor/android, @capacitor/app; negli attrezzi che costruiscono l'app, che nell'app non entrano; nel lavoro notturno su GitHub); che cosa può succedere e se riguarda l'uso che ne facciamo noi (prima leggi il codice che usa quel programma); se esiste già la versione corretta. Un difetto in un programma che sta dentro l'app va in cima al messaggio. Un difetto già scritto in .claude/strumenti.md e ancora senza versione corretta si ricorda in una riga sola.
+
 PASSO 2 — Le fonti in verifica (il guardiano)
 Gli orari cambiano poco da una notte all'altra. strumenti/guardia.py confronta ogni file appena scaricato con l'ultima copia buona e non pubblica quello che non convince: resta online la copia buona. In stato.json ogni fonte in verifica ha: da quando, perché, da quante notti.
 - «cambio da verificare» (corse o fermate scese sotto la metà): guarda sul sito ufficiale dell'azienda, o nel catalogo da cui arriva il file, se il cambio è vero (orario festivo o estivo, linee tolte, cambio di gestore). Non devi fare nulla in nessuno dei due casi: se il file nuovo si ripresenta uguale per tre notti il guardiano lo accetta da solo, e se era un file rotto la copia buona resta. Scrivi nel resoconto che cosa hai trovato.
@@ -40,7 +48,7 @@ PASSO 3 — Sistema ciò che si è rotto
 
 PASSO 4 — Resoconto
 - Nel Cervello, documento «Italia mobilità»: aggiungi una riga datata in fondo al «Registro aggiornamenti» e correggi «Lavori avviati» o «Errori da non ripetere» se è cambiato qualcosa che dura. Rileggi il documento subito prima di scrivere. Mai password, token o dati personali.
-- Messaggio finale per Alessandro, breve: quante notti riuscite su 7; che cosa hai sistemato; che cosa deve sapere o decidere lui (fonti in verifica da più di 7 notti, avvisi, fonti da valutare, zone mancanti). Se è tutto a posto, dillo in una riga.
+- Messaggio finale per Alessandro, breve: quante notti riuscite su 7; che cosa hai sistemato; che cosa deve sapere o decidere lui (fonti in verifica da più di 7 notti, avvisi, fonti da valutare, zone mancanti, difetti noti nei programmi usati). Se è tutto a posto, dillo in una riga.
 
 LIMITI
 - Non cambiare l'app (www/) né la cartella android/; non costruire file Android; non cambiare il numero di versione.

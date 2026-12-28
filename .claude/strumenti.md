@@ -45,6 +45,25 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | Anteprime | `strumenti/scene/anteprima.py`, `foglio.py` | Immagini di prova delle scene, di giorno e di notte, e il foglio con tutte le scene e i nomi. Prendono stile e scene del Lazio da `www/index.html`. Serve Playwright con Chromium (Apache 2.0), solo sul computer di chi disegna |
 | Copertura del meteo | `strumenti/scene/copertura.py` | Dice quante fermate hanno un luogo del meteo entro 45 km e, con `--proponi`, quali luoghi aggiungere. Il 28/12/2026: 109 luoghi, resta fuori lo 0,78% delle fermate |
 
+## Difetti noti nei programmi usati
+
+Un «difetto noto» è un errore di sicurezza già pubblicato in un programma di altri che usiamo. Si controllano ogni lunedì (attività programmata: `controllo-settimanale.md`) e prima di costruire l'app. Nessun programma si aggiorna da solo: un aggiornamento si fa con il proprietario del progetto, con tutte le prove dell'app.
+
+Come si controlla:
+
+- npm: `npm audit --package-lock-only` nella cartella principale (minotor, che entra nell'app) e in `android/` (Capacitor: nell'app entrano `core`, `android` e `app`; il resto sono attrezzi di costruzione).
+- Python del lavoro notturno: i pacchetti scritti in `.github/workflows/orari.yml`, installati uguali in una cartella di prova (`python3 -m venv`). Per ognuno, e per quelli che si portano dietro (`pip list --format=json`), si legge `https://pypi.org/pypi/NOME/VERSIONE/json`: il campo `vulnerabilities` elenca i difetti noti, `fixed_in` la versione che li corregge.
+- Avvisi di GitHub (Dependabot): `gh api "repos/SviluppoItaliaDigitale/castelli-in-bus/dependabot/alerts?state=open"`. Restano spenti finché il proprietario non li accende dalle impostazioni del repository, voce «Advanced Security».
+
+Ultimo controllo: 28/12/2026.
+
+| Dove | Che cosa si è trovato |
+|---|---|
+| npm, cartella principale | Nessun difetto noto |
+| npm, `android/` | Nessun difetto noto, dopo l'aggiornamento di `@capacitor/cli` alla 8.7.2 |
+| Python del lavoro notturno (18 pacchetti) | Uno: Pillow 13.0.0, GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940). Una funzione di calcolo sulle immagini (`ImageMath`, divisione e resto) può far fermare il programma con un'immagine fatta apposta. Pillow arriva insieme a pdfplumber, che `strumenti/air_campania.py` usa solo per leggere testo e tabelle dei PDF: né i nostri script né pdfplumber chiamano `ImageMath`, quindi il difetto non ci tocca. Il 28/12/2026 non esisteva una versione corretta (la 13.0.0 era l'ultima). Non entra nell'app. Da fare: niente, finché non esce la versione corretta |
+| Avvisi di GitHub | Spenti |
+
 ## Sicurezza
 
 | Cosa | Dove | A cosa serve |
@@ -73,7 +92,7 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 
 Sono installati solo nel progetto, con la versione esatta, senza aggiornamento automatico.
 
-Le versioni esatte di tutto ciò che serve per costruire l'app Android, comprese quelle dei programmi che Capacitor si porta dietro, sono in `android/package-lock.json`. Controllo dei difetti noti: `npm audit` nella cartella principale e in `android/` (il 28/12/2026: nessuno).
+Le versioni esatte di tutto ciò che serve per costruire l'app Android, comprese quelle dei programmi che Capacitor si porta dietro, sono in `android/package-lock.json`. Controllo dei difetti noti: vedi la sezione «Difetti noti nei programmi usati».
 
 ## Servizi che l'app interroga mentre la usi
 
