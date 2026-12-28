@@ -24,11 +24,11 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | `tracciati.py` | Prepara i tracciati delle linee per la cartina dai file delle aziende, alleggeriti e divisi in otto file per zona |
 | `fonti.json` | Elenco delle fonti degli orari locali, zona per zona: da dove si scaricano, in che ordine si leggono, come si chiamano nell'app |
 | `giorni_utili.py` | Dice da quale giorno e per quanti giorni gli orari sono completi |
-| `prepara_gtfs.py` | Unisce gli orari in un archivio solo: il Lazio, oppure una delle dieci zone d'Italia; toglie le corse che due fonti pubblicano uguali; raccoglie i tracciati delle linee |
+| `prepara_gtfs.py` | Unisce gli orari in un archivio solo: il Lazio, oppure una delle dieci zone d'Italia; toglie le corse che due fonti pubblicano uguali; raccoglie i tracciati delle linee; scrive a parte (`.ferme.json`) le fermate pubblicate dalle aziende ma senza corse nei giorni preparati, perché restino cercabili |
 | `genera_orari.mjs` | Trasforma l'archivio nei file compatti che l'app legge (usa minotor) |
-| `posti.py` | Rilegge scuole, luoghi pubblici, frazioni e città da OpenStreetMap e Overture Maps |
-| `luoghi.py` | Prepara l'elenco dei luoghi che si possono cercare nell'app |
-| `zone.py` | Prepara le fermate di ogni zona d'Italia, segna le stazioni dei treni e scrive la griglia che dice quale zona serve un punto: celle di un quarto di grado, più le celle piccole dei confini fra regioni; vince la zona con più passaggi alle fermate |
+| `posti.py` | Rilegge scuole, luoghi pubblici, frazioni e città da OpenStreetMap e Overture Maps; scrive per l'app `www/frazioni.json`, con le frazioni e i quartieri del resto d'Italia |
+| `luoghi.py` | Prepara l'elenco dei luoghi che si possono cercare nell'app, comprese le fermate senza corse nei giorni preparati |
+| `zone.py` | Prepara le fermate di ogni zona d'Italia (anche quelle senza corse nei giorni preparati), segna le stazioni dei treni e scrive la griglia che dice quale zona serve un punto: celle di un quarto di grado, più le celle piccole dei confini fra regioni; vince la zona con più passaggi alle fermate |
 | `tabelloni.py` | Collega ogni stazione al suo tabellone ufficiale di RFI (legge solo l'elenco delle stazioni) |
 | `carburanti.py` | Legge i prezzi medi dei carburanti dal Ministero delle Imprese e del Made in Italy |
 | `aeroporti.py` | Rilegge le partenze dei bus per Roma dai siti di Rome Airport Bus e SIT Bus Shuttle |
@@ -54,7 +54,7 @@ Come si controlla:
 
 - npm: `npm audit --package-lock-only` nella cartella principale (minotor, che entra nell'app) e in `android/` (Capacitor: nell'app entrano `core`, `android` e `app`; il resto sono attrezzi di costruzione).
 - Python del lavoro notturno: i pacchetti scritti in `.github/workflows/orari.yml`, installati uguali in una cartella di prova (`python3 -m venv`). Per ognuno, e per quelli che si portano dietro (`pip list --format=json`), si legge `https://pypi.org/pypi/NOME/VERSIONE/json`: il campo `vulnerabilities` elenca i difetti noti, `fixed_in` la versione che li corregge.
-- Avvisi di GitHub (Dependabot): `gh api "repos/SviluppoItaliaDigitale/castelli-in-bus/dependabot/alerts?state=open"`. Restano spenti finché il proprietario non li accende dalle impostazioni del repository, voce «Advanced Security».
+- Avvisi di GitHub (Dependabot): accesi il 28/12/2026 dalle impostazioni del repository, voce «Advanced Security», nel browser del proprietario e su sua richiesta («Dependabot alerts», con il grafo delle dipendenze che GitHub richiede; la ricerca delle chiavi nel codice e il blocco delle chiavi all'invio erano già attivi). GitHub avvisa il proprietario per email e nella scheda «Security». Da questo ambiente non si leggono: `gh api "repos/SviluppoItaliaDigitale/castelli-in-bus/dependabot/alerts?state=open"` risponde «Resource not accessible by integration», quindi per il controllo del lunedì valgono i due controlli qui sopra. Restano spenti di proposito gli aggiornamenti automatici («Dependabot security updates», «version updates») e «Code scanning»: nessun programma si aggiorna da solo.
 
 Ultimo controllo: 28/12/2026.
 
@@ -63,7 +63,7 @@ Ultimo controllo: 28/12/2026.
 | npm, cartella principale | Nessun difetto noto |
 | npm, `android/` | Nessun difetto noto, dopo l'aggiornamento di `@capacitor/cli` alla 8.7.2 |
 | Python del lavoro notturno (18 pacchetti) | Uno: Pillow 13.0.0, GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940). Una funzione di calcolo sulle immagini (`ImageMath`, divisione e resto) può far fermare il programma con un'immagine fatta apposta. Pillow arriva insieme a pdfplumber, che `strumenti/air_campania.py` usa solo per leggere testo e tabelle dei PDF: né i nostri script né pdfplumber chiamano `ImageMath`, quindi il difetto non ci tocca. Il 28/12/2026 non esisteva una versione corretta (la 13.0.0 era l'ultima). Non entra nell'app. Da fare: niente, finché non esce la versione corretta |
-| Avvisi di GitHub | Spenti |
+| Avvisi di GitHub | Accesi il 28/12/2026. Li riceve il proprietario (email e scheda «Security»); da questo ambiente non si leggono |
 
 ## Sicurezza
 

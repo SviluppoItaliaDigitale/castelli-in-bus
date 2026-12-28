@@ -12,6 +12,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import collectio
 # orari finiti: le linee restano con l'ultimo orario noto (proroga.py). SCADUTI dice all'app fino a che giorno ogni azienda ha pubblicato gli orari
 import proroga; SCADUTI = {}
 AVVISI = []
+# fermate «censite»: quelle che un'azienda nomina in almeno una corsa del suo orario, anche se nei giorni preparati non ci passa niente
+# (linee scolastiche durante le vacanze, linee stagionali). Non entrano negli orari, ma l'app le deve far trovare lo stesso (file .ferme.json)
+CITATE = set()
 def avviso(t): print('  ATTENZIONE:', t); AVVISI.append(t)
 def finito(chi, ult): SCADUTI[chi] = min(SCADUTI.get(chi, '9999-99-99'), f'{ult[:4]}-{ult[4:6]}-{ult[6:]}')
 if zona:  # niente Roma: al suo posto un archivio vuoto
@@ -42,6 +45,7 @@ for u, pi, x in [(u, f'{u}_{i}', x) for u in udrs for i, x in enumerate(UDR[u])]
             att[s] = f'A{pi}_{len(att)}'
             cal += [(att[s], d, 1) for d in dd]
     for i, f in enumerate(x['fermate']): stops[A + f[0]] = (pulisci(f[1]) + (f' ({f[2]})' if f[2] and f[2].lower() not in f[1].lower() else ''), f[3], f[4])
+    CITATE.update(A + x['fermate'][q][0] for l in x['linee'] for t in l['tab'] for q in t['fermate'])
     uso = collections.defaultdict(collections.Counter)
     for l in x['linee']:
         for ti, t in enumerate(l['tab']):
@@ -135,7 +139,10 @@ def altro(f, pre, scegli, nomef, box=LAZIO, italiana=lambda q: True, fuso=None, 
     if 'transfers.txt' in nz and any((x.get('transfer_type') or '').strip() == '3' for x in L('transfers.txt')): avviso(f"{os.path.basename(f)}: coincidenze vietate dall'azienda (transfer_type 3) non riportate")
     # salita o discesa non consentite a una fermata (pickup_type, drop_off_type): arrivano fino al motore, che non fa salire ne' scendere li'
     sd = lambda x: x if x in ('1', '2', '3') else ''
+    # le corse di un'azienda gia' letta da un'altra fonte non contano: le sue fermate sono quelle dell'altra fonte
+    evita = {t['trip_id'] for t in L('trips.txt') if R.get(t['route_id'], {}).get('ag') in doppie} if doppie else set()
     for t in L('stop_times.txt'):
+        if t['stop_id'] in ok and t['trip_id'] not in evita: CITATE.add(pre + ok[t['stop_id']])
         if t['trip_id'] in T and t['trip_id'] not in freq and t['stop_id'] in ok and (t['arrival_time'] or t['departure_time']): seq.setdefault(t['trip_id'], []).append((int(t['stop_sequence']), minuti(t['arrival_time'] or t['departure_time']) + agg, minuti(t['departure_time'] or t['arrival_time']) + agg, pre + ok[t['stop_id']], sd((t.get('pickup_type') or '').strip()), sd((t.get('drop_off_type') or '').strip())))
     usati = {}; n = 0; uso = collections.defaultdict(collections.Counter); tenute = set()
     for i, v in seq.items():
@@ -225,7 +232,7 @@ print('Roma', TRC.da_gtfs(z, uso), 'tracciati')
 for s in leggi('stops.txt'): stops['R:' + s['stop_id']] = (s['stop_name'].strip(), s['stop_lat'], s['stop_lon'])
 # restano solo le fermate dove passa almeno una corsa nei giorni preparati: una fonte letta ma lasciata da parte (azienda gia' presa da un'altra fonte,
 # orario finito e sostituito) non deve lasciare fermate «morte», da cui l'app proverebbe a partire senza trovare nulla
-usate = {t[3] for t in times}; prima = len(stops); stops = {k: v for k, v in stops.items() if k in usate or k[0] == 'R'}
+usate = {t[3] for t in times}; prima = len(stops); tutte = stops; stops = {k: v for k, v in stops.items() if k in usate or k[0] == 'R'}
 print('fermate senza corse tolte:', prima - len(stops))
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as o:
     def scrivi(n, h, righe):
@@ -249,12 +256,16 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as o:
         ci = [hh.index(c) for c in ('trip_id', 'arrival_time', 'departure_time', 'stop_id', 'stop_sequence')]; cs = [hh.index(c) if c in hh else -1 for c in ('pickup_type', 'drop_off_type')]
         sd = lambda t, i: t[i].strip() if 0 <= i < len(t) and t[i].strip() in ('1', '2', '3') else ''
         for t in rr:
-            if t[ci[0]] in ok: w.writerow(('R' + t[ci[0]], t[ci[1]], t[ci[2]], 'R:' + t[ci[3]], t[ci[4]], sd(t, cs[0]), sd(t, cs[1])))
+            CITATE.add('R:' + t[ci[3]])
+            if t[ci[0]] in ok: usate.add('R:' + t[ci[3]]); w.writerow(('R' + t[ci[0]], t[ci[1]], t[ci[2]], 'R:' + t[ci[3]], t[ci[4]], sd(t, cs[0]), sd(t, cs[1])))
 import collections
 print('corse per UdR', dict(collections.Counter(t[2].split('_')[0] for t in trips if t[2].startswith('A'))))
 print(len(giorni), 'giorni; corse Astral', nA, '; corse Roma', len(ok), '; fermate', len(stops))
 try: print('tracciati: %d linee, %d percorsi' % TRC.scrivi(out + '.tracciati'))
 except Exception as e: print('tracciati non scritti:', e)
 json.dump(SCADUTI, open(out + '.scaduti.json', 'w'), ensure_ascii=False, sort_keys=True)
+# fermate censite ma senza corse nei giorni preparati: [codice, nome, latitudine, longitudine]. Le leggono luoghi.py e zone.py per la ricerca dei luoghi
+ferme = [(k, v[0], float(v[1]), float(v[2])) for k, v in tutte.items() if k in CITATE and k not in usate]
+json.dump(ferme, open(out + '.ferme.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('fermate censite senza corse in questi giorni:', len(ferme))
 json.dump(AVVISI, open(out + '.avvisi.json', 'w'), ensure_ascii=False)
 if SCADUTI: print('orari finiti, tenuti con l\'ultimo orario noto:', len(SCADUTI), 'aziende')

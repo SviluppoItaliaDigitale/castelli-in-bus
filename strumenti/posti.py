@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Rilegge ogni giorno da OpenStreetMap (ODbL) scuole, luoghi pubblici, frazioni e chiese del Lazio, li unisce ai luoghi di Overture Maps Foundation
-(che esce una volta al mese: si riscarica solo quando cambia) e riscrive posti.json, comuni.json e italia.json. Se una fonte non risponde o i numeri
+(che esce una volta al mese: si riscarica solo quando cambia) e riscrive posti.json, comuni.json, italia.json e, per l'app, www/frazioni.json
+(frazioni e quartieri del resto d'Italia: [nome, latitudine, longitudine] e un 1 in fondo per i quartieri). Se una fonte non risponde o i numeri
 non tornano, restano i file di prima. Uso: posti.py cartella_di_lavoro"""
 import collections, json, os, re, subprocess, sys, time, unicodedata, urllib.parse, urllib.request
 from math import cos, hypot, radians
@@ -36,7 +37,7 @@ try:
     from shapely.geometry import shape, Point
     from shapely.prepared import prep
     from shapely.strtree import STRtree
-    if not all(os.path.exists(f'{O}/{x}') for x in ('confini.jsonl', 'luoghi.jsonl', 'italia.json')):
+    if not all(os.path.exists(f'{O}/{x}') for x in ('confini.jsonl', 'luoghi.jsonl', 'italia.json', 'frazioni.json')):
         scarica('division_area', '11.4,40.75,14.1,42.9', O + '/a.tmp'); reg = None
         with open(O + '/confini.jsonl', 'w') as u:
             for l in open(O + '/a.tmp'):
@@ -54,16 +55,24 @@ try:
             # il nome italiano: i nomi nelle varie lingue arrivano come elenco di coppie [lingua, nome] (in altre versioni come dizionario)
             c = nm.get('common'); c = c.items() if isinstance(c, dict) else [(x.get('key') or x.get('language'), x.get('value')) if isinstance(x, dict) else tuple(x[:2]) for x in c or [] if isinstance(x, dict) or (isinstance(x, (list, tuple)) and len(x) >= 2)]
             return dict(c).get('it') or re.split(r'\s*/\s*|\s+-\s+', nm['primary'])[0]
-        prov = {}  # nome italiano delle province: «Bolzano», non «Bolzano - Bozen»
-        for l in open(O + '/c.tmp'):
-            f = json.loads(l)
-            if f['properties'].get('subtype') == 'county' and f['properties'].get('country') == 'IT': prov[f.get('id')] = it(f['properties']['names'])
+        prov = {}; paese = {}  # nome italiano di province e comuni: «Bolzano», non «Bolzano - Bozen»
         for l in open(O + '/c.tmp'):
             f = json.loads(l); p = f['properties']
-            if p.get('country') != 'IT' or p.get('subtype') != 'locality' or p.get('class') == 'hamlet' or p.get('region') == 'IT-62' or f['geometry']['type'] != 'Point': continue
-            n = it(p['names']).strip().replace("'", '’')
-            pr = next((prov.get(x.get('division_id')) or re.split(r'\s*/\s*|\s+-\s+', x.get('name') or '')[0] for x in (p.get('hierarchies') or [[]])[0] if x.get('subtype') == 'county'), '').replace("'", '’')
+            if p.get('country') != 'IT': continue
+            if p.get('subtype') == 'county': prov[f.get('id')] = it(p['names'])
+            elif p.get('subtype') in ('locality', 'localadmin'): paese[f.get('id')] = it(p['names']).strip()
+        corto = lambda x: re.split(r'\s*/\s*|\s+-\s+', x or '')[0]; cand = []
+        for l in open(O + '/c.tmp'):
+            f = json.loads(l); p = f['properties']; st = p.get('subtype')
+            # frazioni (le localita' piu' piccole) e quartieri delle citta': fuori dal Lazio arrivano da qui, nel Lazio da OpenStreetMap (piu' sotto)
+            piccolo = st in ('macrohood', 'neighborhood') or (st == 'locality' and p.get('class') == 'hamlet')
+            if p.get('country') != 'IT' or (st != 'locality' and not piccolo) or p.get('region') == 'IT-62' or f['geometry']['type'] != 'Point': continue
+            n = it(p['names']).strip().replace("'", '’'); h = (p.get('hierarchies') or [[]])[0]
+            pr = next((prov.get(x.get('division_id')) or corto(x.get('name')) for x in h if x.get('subtype') == 'county'), '').replace("'", '’')
             pr = re.sub(r'^(Provincia|Città metropolitana|Libero consorzio comunale)( autonoma)? (di |del |della |dell’)?', '', pr, flags=re.I).strip(); lo, la = f['geometry']['coordinates']
+            if piccolo:   # il comune e' la prima localita' che la contiene, scendendo dalla provincia
+                co = next((paese.get(x.get('division_id')) or corto(x.get('name')) for x in h[:-1] if x.get('subtype') in ('locality', 'localadmin')), '').strip().replace("'", '’')
+                cand.append((n, co, pr, la, lo, int(st != 'locality'))); continue
             k = (n.lower(), pr.lower(), round(la, 1), round(lo, 1))
             if not 3 <= len(n) <= 45 or k in vis: continue
             # citta' grandi e capoluoghi (nome uguale alla provincia; Aosta non ha provincia): nell'app vengono prima dei paesi
@@ -74,6 +83,17 @@ try:
         for x in out:
             if ' (' in x[0] and quante[x[0].split(' (')[1]] < 5: x[0] = x[0].split(' (')[0]
         json.dump(out, open(O + '/italia.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+        # frazioni e quartieri: «Nansignano, Frasso Telesino» (con la provincia solo se due comuni hanno lo stesso nome). Restano fuori i nomi che non sono
+        # luoghi (numeri, lotti, municipalita'), quelli uguali al comune o a un paese gia' in elenco li' vicino, i doppioni e chi non ha un comune
+        NO = re.compile(r'["“”«»|?+&°`<>=*#@\\]|^(municipalit|circoscrizione|lotto|isolato|comparto)', re.I)
+        # «quartiere» (1 in fondo) solo nelle citta' grandi: nei paesi le stesse voci sono contrade e localita', per l'app frazioni
+        centri = {(nn(x[0].split(' (')[0]), round(x[1], 1), round(x[2], 1)) for x in out}; grandi = {nn(x[0].split(' (')[0]) for x in out if x[3]}; dove = collections.defaultdict(set); fra = []; vf = set()
+        for n, co, pr, la, lo, q in cand: dove[nn(co)].add(pr)
+        for n, co, pr, la, lo, q in sorted(cand, key=lambda c: (nn(c[1]), nn(c[0]), c[3])):
+            k = (nn(n), nn(co))
+            if not co or not 2 <= len(n) <= 45 or not re.search(r'[^\W\d_]{2}', n) or n[0].isdigit() or NO.search(n) or k[0] == k[1] or k in vf or (k[0], round(la, 1), round(lo, 1)) in centri: continue
+            vf.add(k); fra.append([f'{n}, {co}' + (f' ({pr})' if pr and len(dove[k[1]]) > 1 else ''), round(la, 4), round(lo, 4)] + ([1] if q and k[1] in grandi else []))
+        json.dump(fra, open(O + '/frazioni.json', 'w'), ensure_ascii=False, separators=(',', ':'))
         for x in 'abc': os.remove(f'{O}/{x}.tmp')
 except Exception as e: fermo(f'Overture: {e}')
 # 3. si mette tutto insieme
@@ -138,4 +158,10 @@ for n, la, lo, t in el('abitati'):
 com = [P.get(c[0], c) for c in COM]; prima = len(json.load(open(QUI + '/posti.json'))); ita = json.load(open(O + '/italia.json'))
 if not .85 * prima <= len(res) <= 1.3 * prima or len(ita) < 12000: fermo(f'numeri strani: {len(res)} luoghi (prima {prima}), {len(ita)} paesi')
 for f, v in (('posti', res), ('comuni', com), ('italia', ita)): json.dump(v, open(f'{QUI}/{f}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+# frazioni e quartieri del resto d'Italia: un file a parte per l'app, che lo legge solo quando si comincia a cercare un luogo
+FR = os.path.join(QUI, '..', 'www', 'frazioni.json'); fra = json.load(open(O + '/frazioni.json'))
+try: pf = len(json.load(open(FR, encoding='utf8')))
+except Exception: pf = 0
+if len(fra) < 30000 or (pf and not .85 * pf <= len(fra) <= 1.3 * pf): print(f'posti: frazioni, numeri strani ({len(fra)}, prima {pf}): resta il file di prima')
+else: json.dump(fra, open(FR, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':')); print('frazioni e quartieri:', len(fra))
 print('posti', len(res), 'comuni', len(com), 'italia', len(ita))

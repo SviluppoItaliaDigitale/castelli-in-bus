@@ -28,7 +28,7 @@ Il lavoro parte ogni notte, due volte: la seconda serve solo se la prima non è 
 - l'elenco stesso delle fonti: se nei cataloghi pubblici compare una fonte nuova la aggiunge da solo (vedi «Si tiene aggiornata da sola»)
 - le novità sui percorsi: linee nuove, linee tornate, linee senza corse, fermate aggiunte o non più servite
 - i tracciati delle linee per la cartina
-- i luoghi che si possono cercare (comuni, scuole, ospedali, luoghi pubblici)
+- i luoghi che si possono cercare (comuni, frazioni e quartieri, scuole, ospedali, luoghi pubblici) e tutte le fermate pubblicate dalle aziende (vedi «Luoghi e fermate nella ricerca»)
 - i prezzi medi dei carburanti
 - gli scioperi nazionali, quelli di Roma e del Lazio e quelli delle aziende delle altre città
 - le partenze dei bus Rome Airport Bus e SIT tra gli aeroporti e Roma
@@ -47,6 +47,20 @@ bash strumenti/aggiorna.sh
 ```
 
 Con `SOLO_LAZIO=1` davanti al comando si saltano i mezzi locali delle altre città e si fa prima. Con `SENZA_SCARICO=1` si riusano i file già scaricati nella cartella `lavoro`.
+
+## Luoghi e fermate nella ricerca
+
+Quello che si può scrivere nei campi «Partenza» e «Destinazione» sta in tre gruppi di file:
+
+- `www/luoghi.json`: Lazio e linee nazionali (comuni, frazioni, luoghi pubblici, stazioni, fermate). Si legge all'avvio
+- `www/luoghi-ZONA.json`: le fermate locali di una zona d'Italia. Si legge quando serve: quando si scrive il nome di una città o di un paese di quella zona, oppure quando partenza, destinazione o «Vicino» sono già lì
+- `www/frazioni.json`: frazioni e quartieri del resto d'Italia, più di cinquantamila (per esempio «Nansignano, Frasso Telesino» o «Vomero, Napoli»). Lo prepara `strumenti/posti.py` dai dati di Overture Maps Foundation e OpenStreetMap; l'app lo legge solo quando si tocca per la prima volta un campo di ricerca. Nei suggerimenti una frazione viene dopo i comuni con lo stesso nome e, se la si trova solo per il nome del suo comune, dopo le fermate
+
+Le fermate ci sono tutte, anche quelle dove nei giorni preparati non passa nessuna corsa (linee scolastiche durante le vacanze, linee stagionali): `strumenti/prepara_gtfs.py` le scrive nel file `.ferme.json` accanto agli orari e `luoghi.py` e `zone.py` le aggiungono alla ricerca. Conta come fermata pubblicata quella che l'azienda nomina in almeno una corsa del suo orario. Queste fermate non entrano negli orari: se se ne sceglie una, il percorso usa la fermata servita più vicina e, quando entro 450 metri non ce n'è nessuna, l'app lo dice («in questo giorno non risultano corse a questa fermata»).
+
+Restano fuori le fermate che un'azienda non pubblica in un file aperto: quelle l'app non può conoscerle.
+
+Nell'elenco delle fermate di una linea il pallino pieno segna la fermata che interessa: quella vicina da cui si è aperta la linea (scheda «Vicino» e mezzi di aeroporti e stazioni), quella toccata e quelle scelte come partenza o destinazione. Lo stesso pallino pieno compare sulla cartina. A ogni fermata l'ora è quella in cui il mezzo riparte, all'ultima quella in cui arriva.
 
 ## Si tiene aggiornata da sola
 
@@ -172,7 +186,7 @@ L'app non copia i dati del sito di RFI: per ogni stazione apre il tabellone uffi
 - Italo: orari del Punto di accesso nazionale convertiti da Clément Desouche, licenza CC BY 4.0
 - FlixBus, BlaBlaCar Bus (ODbL), Toremar, Delcomar: tramite Transitous
 - Navi per Ponza e Ventotene: prossime corse pubblicate da laziomar.it
-- Comuni, scuole e luoghi pubblici: OpenStreetMap (ODbL) e Overture Maps Foundation
+- Comuni, frazioni, quartieri, scuole e luoghi pubblici: OpenStreetMap (ODbL) e Overture Maps Foundation
 - Prezzi dei carburanti: Ministero delle Imprese e del Made in Italy, licenza IODL 2.0
 - Scioperi: Ministero delle Infrastrutture e dei Trasporti
 - Strada in auto: routing.openstreetmap.de (FOSSGIS, OSRM), dati OpenStreetMap

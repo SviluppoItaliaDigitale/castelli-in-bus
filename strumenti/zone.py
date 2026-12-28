@@ -44,7 +44,17 @@ for k in fonti.leggi()['zone']:
         la, lo = float(la), float(lo); conta(la, lo, k, passaggi[i]); e = E.get(i.split(':')[0] + ':') or 'bus'; n = ' '.join(n.split())
         if len(n) < 2 or any(abs(a - la) + abs(b - lo) < .004 for a, b in g.get((n, e), [])): continue
         g.setdefault((n, e), []).append((la, lo)); out.append([n, e, round(la, 5), round(lo, 5)] + ([1] if i in ferro else []))
-    json.dump(out, open(f'{U}/luoghi-{k}.json', 'w'), ensure_ascii=False, separators=(',', ':')); print(k, len(out), 'fermate,', sum(len(x) > 4 for x in out), 'stazioni')
+    # fermate censite dalle aziende ma senza corse nei giorni preparati (linee scolastiche o stagionali; file .ferme.json di prepara_gtfs.py): restano cercabili,
+    # cosi' ogni paese e ogni frazione ha le sue anche durante le vacanze. Non contano per la griglia delle zone
+    nf = 0
+    try: ferme = json.load(open(f + '.ferme.json'))
+    except Exception as ex: ferme = []; print(k, 'fermate senza corse: file non letto,', str(ex)[:80])
+    for i, n, la, lo in ferme:
+        if i[0] != 'Z': continue
+        e = E.get(i.split(':')[0] + ':') or 'bus'; n = ' '.join(n.split())
+        if len(n) < 2 or any(abs(a - la) + abs(b - lo) < .004 for a, b in g.get((n, e), [])): continue
+        g.setdefault((n, e), []).append((la, lo)); out.append([n, e, round(la, 5), round(lo, 5)]); nf += 1
+    json.dump(out, open(f'{U}/luoghi-{k}.json', 'w'), ensure_ascii=False, separators=(',', ':')); print(k, len(out), 'fermate,', sum(len(x) > 4 for x in out), 'stazioni,', nf, 'senza corse in questi giorni')
     json.dump(MIE[k], open(f'{MEM}/celle-{k}.json.tmp', 'w'), separators=(',', ':')); os.replace(f'{MEM}/celle-{k}.json.tmp', f'{MEM}/celle-{k}.json')
 G = {c: v.most_common(1)[0][0] for c, v in celle.items()}; piu = {}
 # una cella piccola si scrive solo se la sua zona non e' quella di tutte le celle grandi che tocca

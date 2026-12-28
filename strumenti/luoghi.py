@@ -56,14 +56,23 @@ for c, la, lo in json.load(open(QUI + '/comuni.json')):
 if vuoti: print('comuni senza fermate vicine:', ', '.join(vuoti))
 # ospedali, universita', monumenti, centri commerciali e altri luoghi molto cercati. Posizioni da OpenStreetMap (ODbL)
 out += [[n, t, la, lo] for n, la, lo, t in json.load(open(QUI + '/posti.json'))]
+ENTI = {'A': 'Astral', 'R': 'Roma', 'C': 'Cotral', 'F': 'Treno', 'T': 'Treno', 'X': 'FlixBus', 'B': 'BlaBlaCar Bus', 'M': 'Porto'}
+def metti(i, n, la, lo):
+    e = ENTI[i[0]]; n = n if e != 'Roma' or n != n.upper() else bello(n)
+    for x in g.setdefault((n, e), []):
+        if abs(x[0]-la) + abs(x[1]-lo) < .004: return 0
+    g[n, e].append((la, lo)); return 1
 for i, n, la, lo in r.values():
     la, lo = float(la), float(lo)
     if len(n.strip()) < 2 or not corse[i]: continue
     if i[0] in 'IZ': continue
-    e = {'A': 'Astral', 'R': 'Roma', 'C': 'Cotral', 'F': 'Treno', 'T': 'Treno', 'X': 'FlixBus', 'B': 'BlaBlaCar Bus', 'M': 'Porto'}[i[0]]; n = n if e != 'Roma' or n != n.upper() else bello(n)
-    for x in g.setdefault((n, e), []):
-        if abs(x[0]-la) + abs(x[1]-lo) < .004: break
-    else: g[n, e].append((la, lo))
+    metti(i, n, la, lo)
+# fermate censite dalle aziende ma senza corse nei giorni preparati (linee scolastiche o stagionali; file .ferme.json di prepara_gtfs.py): restano cercabili,
+# cosi' ogni paese e ogni frazione ha le sue anche durante le vacanze. Due fermate con lo stesso nome a pochi passi contano una volta, come le altre
+try: ferme = json.load(open(sys.argv[1] + '.ferme.json'))
+except Exception as ex: ferme = []; print('fermate senza corse: file non letto,', ex)
+nf = sum(metti(i, n, la, lo) for i, n, la, lo in ferme if len(n.strip()) >= 2 and i[0] in ENTI and i[0] not in 'IZ')
+print('fermate senza corse in questi giorni:', len(ferme), 'lette,', nf, 'aggiunte alla ricerca')
 for (n, e), v in sorted(g.items()): out += [[n, e, la, lo] for la, lo in v]
 # citta' e paesi del resto d'Italia. Posizioni da Overture Maps Foundation e OpenStreetMap (ODbL)
 out += [[n, 'Centri' if g else 'Paese', la, lo] for n, la, lo, g in json.load(open(QUI + '/italia.json'))]

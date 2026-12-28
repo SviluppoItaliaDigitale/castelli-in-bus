@@ -58,6 +58,8 @@ python3 strumenti/scioperi.py www/scioperi.json || echo "scioperi: errore imprev
 for F in www/rfi.json www/carburanti.json www/aeroporti.json www/scioperi.json; do python3 -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf8"))' "$F"; done
 [ "$(stat -c %s "$D/luoghi.json")" -gt 500000 ]
 grep -q "Lunga Sosta" "$D/luoghi.json"; grep -q "Cargo City" "$D/luoghi.json"; grep -q "Cassino" "$D/luoghi.json"
+# frazioni e quartieri del resto d'Italia (posti.py): devono essere tante e tutte in Italia, altrimenti non si pubblica nulla
+python3 -c 'import json,sys; v=json.load(open(sys.argv[1], encoding="utf8")); assert len(v) > 30000 and all(isinstance(x[0], str) and 35 < x[1] < 47.5 and 6 < x[2] < 19 for x in v)' www/frazioni.json
 cp "$D/out/f-$DAL.bin" "$D/out/fermate.bin"; rm "$D"/out/f-*.bin
 # tracciati delle linee per la cartina (se mancano l'app unisce le fermate)
 for F in "$D/unito.zip.tracciati"-*.json; do [ -e "$F" ] && cp "$F" "$D/out/tracciati-${F##*-}" || true; done

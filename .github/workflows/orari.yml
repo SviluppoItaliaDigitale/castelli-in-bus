@@ -54,7 +54,7 @@ jobs:
         if: steps.oggi.outputs.fatto != '1'
         with:
           path: lavoro/overture
-          key: overture-2-${{ steps.ov.outputs.v }}
+          key: overture-3-${{ steps.ov.outputs.v }}
       - name: Quadri orari di AIR Campania già letti
         # i PDF dell'azienda si leggono una volta sola: nelle notti dopo si scaricano solo quelli nuovi
         if: steps.oggi.outputs.fatto != '1'

@@ -106,7 +106,8 @@ function linea(nome) {
   for (const r of perLinea().get(nome)?.r || []) {
     const f = Array.from({ length: r.getNbStops() }, (_, i) => r.stopId(i)), k = f.join(); let v = m.get(k);
     if (!v) m.set(k, v = { fermate: f.map(nomeF), punti: f.map(x => { const y = fermate.findStopById(x); return [y.lat, y.lon]; }), corse: [] });
-    for (let t = 0; t < r.getNbTrips(); t++) v.corse.push(f.map((_, i) => i ? r.arrivalAt(i, t) : r.departureFrom(0, t)));
+    // a ogni fermata l'ora in cui il mezzo riparte (un treno puo' restare fermo alcuni minuti), all'ultima quella in cui arriva
+    for (let t = 0; t < r.getNbTrips(); t++) v.corse.push(f.map((_, i) => i < f.length - 1 ? r.departureFrom(i, t) : r.arrivalAt(i, t)));
   }
   return [...m.values()].map(v => ({ ...v, corse: v.corse.sort((a, b) => a[0] - b[0]) })).sort((a, b) => b.corse.length - a.corse.length);
 }
@@ -119,7 +120,7 @@ function vicino({ da, min }) {
       if (i === r.getNbStops() - 1) continue;
       const x = orari.getServiceRouteInfo(r), verso = nomeF(r.stopId(r.getNbStops() - 1)), k = x.name + '>' + verso, v = vis.get(k);
       if (v && v.id !== s.id && v.d <= d) continue;
-      const w = v && v.id === s.id ? v : { id: s.id, nome: x.name, tipo: x.type - 1, verso, fermata: s.name, d, ore: [] }; if (w !== v) vis.set(k, w);
+      const w = v && v.id === s.id ? v : { id: s.id, nome: x.name, tipo: x.type - 1, verso, fermata: s.name, p: [s.lat, s.lon], d, ore: [] }; if (w !== v) vis.set(k, w);
       for (let t = 0; t < r.getNbTrips(); t++) { const o = r.departureFrom(i, t); if (o >= min + passi(d) - 1 && sale(r, i, t)) w.ore.push(o); }
     }
   }
@@ -248,12 +249,17 @@ function mappa() {
   return { bus: new Float32Array(bus), ferro: [...treni, ...ferro.filter(x => x[1] !== 2)], punti: [...punti.values()] };
 }
 // arrivo in un'altra zona d'Italia: prima fino alla stazione o alla fermata dei bus a lunga percorrenza, poi con i mezzi locali di quella zona
+// la fermata scelta ha corse in questo giorno? Si guarda entro 450 metri, perche' le fermate con lo stesso nome (i due sensi di marcia) stanno li' intorno.
+// Se non ce n'e' nessuna servita l'app lo dice: sono le fermate di linee scolastiche o stagionali, che restano nella ricerca anche quando non hanno corse
+const servita = (p, parte) => fermate.findStopsByLocation(p[2], p[3], 40, .45).some(s => orari.routesPassingThrough(s.id).some(r => r.getNbTrips() > 0 && r.stopRouteIndices(s.id).some(i => parte ? i < r.getNbStops() - 1 : i > 0)));
+let SENZA = {};
 async function cerca(q, manca) {
-  const zda = await caricaZ(q.giorno, q.zda || ''); if (zda !== (q.zda || '')) manca.add(q.zda); let r = cercaIn(q);
+  const zda = await caricaZ(q.giorno, q.zda || ''), giusta = zda === (q.zda || ''); if (!giusta) manca.add(q.zda);
+  SENZA = { da: giusta && !servita(q.da, true), a: giusta && (q.za || '') === zda && !servita(q.a, false) }; let r = cercaIn(q);
   if ((q.za || '') === zda || !r.length) { if (q.za && q.za !== zda) manca.add(q.za); return r; }
   for (const prima of q.verso === 'arrivo' ? [0, 40, 90] : [0]) {
     if (prima) { await carica(q.giorno, zda); r = cercaIn({ ...q, min: q.min - prima }); }
-    try { await carica(q.giorno, q.za || ''); } catch { manca.add(q.za); return r; }
+    try { await carica(q.giorno, q.za || ''); SENZA.a = !servita(q.a, false); } catch { manca.add(q.za); return r; }
     const fatti = new Map();
     const l = r.map(v => {
       const j = v.tratti.findLastIndex(t => t.bus), u = v.tratti[j]; if (j < 0 || metri(u.fb[0], u.fb[1], q.a[2], q.a[3]) < 450) return v;
@@ -271,6 +277,6 @@ onmessage = async e => {
   try {
     if (q.cosa) { const z = await caricaZ(q.giorno, q.zona || ''); return postMessage({ id: q.id, manca: z === (q.zona || '') ? [] : [q.zona], dati: { linee, mappa, linea: () => linea(q.nome), vicino: () => vicino(q), stazione: () => stazione(q) }[q.cosa]() }); }
     const manca = new Set(), percorsi = q.da ? await cerca(q, manca) : [];
-    postMessage({ id: q.id, ok: 1, percorsi, manca: [...manca].filter(Boolean), metri: q.da ? Math.round(metri(q.da[2], q.da[3], q.a[2], q.a[3]) * 1.3) : 0 }); }
+    postMessage({ id: q.id, ok: 1, percorsi, manca: [...manca].filter(Boolean), metri: q.da ? Math.round(metri(q.da[2], q.da[3], q.a[2], q.a[3]) * 1.3) : 0, senza: q.da ? SENZA : null }); }
   catch (err) { postMessage({ id: q.id, errore: String(err && err.message || err) }); }
 };
