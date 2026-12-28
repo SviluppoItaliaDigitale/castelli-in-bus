@@ -174,6 +174,9 @@ def converti(percorso, uscita, azienda='', avanti=16, oggi=None):
     if not tutte: raise SystemExit(f'{os.path.basename(percorso)}: nessun giorno di servizio negli ultimi {proroga.MASSIMO} giorni ({len(A["corse"])} corse nel file); validita\' del file {A["valido"]}')
     # se l'orario finisce dentro i prossimi giorni (o e' gia' finito) servono anche le sue ultime settimane, da cui prendere i giorni di riferimento
     primo, ultimo = min(tutte), max(tutte); inizio = dal if ultimo >= al else min(ultimo, oggi) - dt.timedelta(proroga.INDIETRO)
+    # l'orario parte piu' avanti e per ora e' l'unico: per usarlo gia' (proroga.py) servono due settimane intere dal suo primo giorno,
+    # cosi' c'e' un giorno di riferimento per ogni giorno della settimana. Si rilegge il file una volta sola, guardando piu' avanti
+    if primo > oggi and (al - primo).days < 14 and avanti < proroga.PRIMA + 14: return converti(percorso, uscita, azienda, (primo - oggi).days + 14, oggi)
     # dove la linea non ha una sigla pubblica si prende quella scritta nel nome delle corse (AIR Campania): la piu' frequente per linea
     import collections
     sigle = collections.defaultdict(collections.Counter)

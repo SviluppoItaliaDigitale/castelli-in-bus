@@ -2,6 +2,8 @@
 """Mette insieme, per l'app e per chi guarda il lavoro della notte, lo stato delle fonti: stato.json.
 - scaduti: zona per zona, le aziende di cui e' finito l'orario pubblicato, con l'ultimo giorno pubblicato; le loro linee restano
   con l'ultimo orario noto (proroga.py) e l'app lo dice a chi cerca un viaggio dopo quel giorno;
+- futuri: zona per zona, le aziende che hanno pubblicato solo l'orario che parte piu' avanti, con il giorno da cui e' in vigore; le loro linee
+  ci sono gia' adesso con quell'orario (proroga.py) e l'app lo dice a chi cerca un viaggio prima di quel giorno;
 - tenute: le fonti che stanotte non sono arrivate e sono rimaste con la copia delle notti prima (scarica.py);
 - nuove, da_valutare: le fonti trovate nei cataloghi (catalogo.py);
 - avvisi: cose che gli script non sanno ancora trattare (corse a frequenza, coincidenze vietate); saltate: le zone che stanotte non sono riuscite;
@@ -17,6 +19,10 @@ scaduti = {}
 for f in sorted(glob.glob(f'{D}/*.zip.scaduti.json')):
     m = re.search(r'(?:zona-(\w+)|unito)\.zip\.scaduti\.json$', f); v = leggi(f, {})
     if m and v and (m[1] is None or os.path.exists(f'{D}/zone/dati/{m[1]}-fermate.bin')): scaduti[m[1] or ''] = v
+futuri = {}
+for f in sorted(glob.glob(f'{D}/*.zip.futuri.json')):
+    m = re.search(r'(?:zona-(\w+)|unito)\.zip\.futuri\.json$', f); v = leggi(f, {})
+    if m and v and (m[1] is None or os.path.exists(f'{D}/zone/dati/{m[1]}-fermate.bin')): futuri[m[1] or ''] = v
 tenute = leggi(f'{D}/tenute.json', {}); A = leggi(f'{D}/fonti-auto.json', {}); N = leggi(f'{D}/novita.json', {})
 # fonti fermate dal guardiano (guardia.py): hanno la copia buona di prima ma non sono fonti «che non hanno risposto»
 verifica = leggi(f'{D}/in-verifica.json', {}); tenute = {k: v for k, v in tenute.items() if k not in verifica}
@@ -26,7 +32,7 @@ def elenco(f):
     except Exception: return []
 saltate = elenco(f'{D}/zone-saltate.txt'); zone_tenute = elenco(f'{D}/zone-tenute.txt')
 os.environ.setdefault('TZ', 'Europe/Rome'); time.tzset(); oggi = time.strftime('%Y-%m-%d')
-S = dict(giorno=oggi, scaduti=scaduti, tenute=tenute, nuove=A.get('nuove') or [], da_valutare=A.get('da_valutare') or [], avvisi=avvisi, saltate=saltate, zone_tenute=zone_tenute, in_verifica=verifica)
+S = dict(giorno=oggi, scaduti=scaduti, futuri=futuri, tenute=tenute, nuove=A.get('nuove') or [], da_valutare=A.get('da_valutare') or [], avvisi=avvisi, saltate=saltate, zone_tenute=zone_tenute, in_verifica=verifica)
 json.dump(S, open(U + '.tmp', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':')); os.replace(U + '.tmp', U)
 # elenco pubblico delle fonti degli orari locali: nome, da dove arriva, condizioni d'uso dichiarate. Niente permessi inventati: dove non sono dichiarate lo si dice
 try:
@@ -68,6 +74,10 @@ if verifica: righe += [f'- **Fonti in verifica (fermate dal guardiano, resta la 
 n = sum(len(v) for v in scaduti.values())
 righe.append(f'- **Orari finiti, tenuti online con l\'ultimo orario noto**: {n} aziende' + (':' if n else ''))
 for z, v in scaduti.items(): righe += [f'  - {z or "Lazio e nazionali"}: ' + ', '.join(f'{a.replace("|", " UdR ")} (fino al {it(g)})' for a, g in sorted(v.items(), key=lambda x: x[1])[:40])]
+# orari che partono piu' avanti: ogni notte il file si riscarica dalla fonte, e appena l'azienda pubblica l'orario di questi giorni quello prende il suo posto
+nf = sum(len(v) for v in futuri.values())
+righe.append(f'- **Orari che partono più avanti, usati già adesso con l\'avviso** (riscaricati ogni notte dalla fonte): {nf} aziende' + (':' if nf else ''))
+for z, v in futuri.items(): righe += [f'  - {z or "Lazio e nazionali"}: ' + ', '.join(f'{a.replace("|", " UdR ")} (in vigore dal {it(g)})' for a, g in sorted(v.items(), key=lambda x: x[1])[:40])]
 righe.append(f'- **Fonti non arrivate, rimaste con la copia delle notti prima**: {len(tenute)}' + (': ' + ', '.join(f'{k} (copia del {it(q[0])}: {q[1]})' for k, q in list(tenute.items())[:40]) if tenute else ''))
 righe.append(f'- **Fonti nuove aggiunte da sole**: {len(S["nuove"])}' + (': ' + ', '.join(f'{x["nome"]} ({x["origine"]}, {x.get("regione", "")})' for x in S['nuove']) if S['nuove'] else ''))
 if S['da_valutare']: righe.append(f'- **Fonti nuove da valutare a mano** (licenza non scritta o zona non riconosciuta): ' + ', '.join(f'{x["nome"]} ({x["origine"]})' for x in S['da_valutare'][:40]))
