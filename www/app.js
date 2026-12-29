@@ -969,8 +969,11 @@ function zonePerNome(q) {
 const isolaDi = l => l[3] < 10 && l[2] < 41.4 && l[2] > 38.7 ? 'sa' : l[2] < 38.33 && l[3] > 12.3 && l[3] < (l[2] > 37.9 ? 15.6 : 15.7) ? 'si' : l[2] < 41.05 && l[3] > 12.8 && l[3] < 13.5 ? 'po' : '';
 // in auto: una stima subito; la strada vera solo se la chiedi, perché si calcola in rete (routing.openstreetmap.de, dati OpenStreetMap)
 const CONS = { Benzina: [6.5, 'l'], Gasolio: [5.5, 'l'], GPL: [8.5, 'l'], Metano: [4.2, 'kg'], Elettrica: [17, 'kWh'] }, GRADI = [.7, .85, 1, 1.15, 1.3, 1.5];
+// i parcheggi di Lunga Sosta di Fiumicino hanno le coordinate dei terminal (per calcolare i mezzi, poi c'e' la navetta): in auto si arriva al
+// parcheggio, circa 2 km piu' a est (OpenStreetMap, «Easy Parking», relazione 12817964, verificato il 29/12/2026)
+const perAuto = l => /^Fiumicino, (parcheggio Lunga Sosta|Parcheggio (viola|arancione|blu|grigio|verde))$/.test(l[0]) ? [l[0], l[1], 41.7971, 12.2786] : l;
 function dentroAuto() {
-  const da = scelta.da, a = scelta.a, k = [da[2], da[3], a[2], a[3]].join(), s = strada?.k === k ? strada : null, kmA = s ? s.km : dist(da[2], da[3], a[2], a[3]) * 1.3, minA = s ? s.min : Math.max(2, Math.round(kmA / (kmA < 10 ? 28 : kmA < 50 ? 50 : 85) * 60));
+  const da = perAuto(scelta.da), a = perAuto(scelta.a), k = [da[2], da[3], a[2], a[3]].join(), s = strada?.k === k ? strada : null, kmA = s ? s.km : dist(da[2], da[3], a[2], a[3]) * 1.3, minA = s ? s.min : Math.max(2, Math.round(kmA / (kmA < 10 ? 28 : kmA < 50 ? 50 : 85) * 60));
   const c = CONS[mem.get('carb')] ? mem.get('carb') : 'Benzina', [base, unita] = CONS[c], g = GRADI.includes(mem.get('grado')) ? mem.get('grado') : 1, n = x => x.toLocaleString(LOC, { maximumFractionDigits: 1 });
   const pz = c === 'Elettrica' ? [.3, .65] : CARB?.prezzi?.[c] ? [CARB.prezzi[c], CARB.prezzi[c]] : null, spesa = pz && pz.map(x => Math.round(kmA * base * g / 100 * x * 10) / 10);
   return `<h3>${L('In auto')}</h3><div class="or"><b>${dur(minA)}</b><span><b dir="ltr">${km(kmA)}</b>${s ? '' : ', ' + L('stima')}</span></div>
@@ -1009,7 +1012,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.auto0) { mem.set('carb', null); mem.set('grado', null); $('auto-c').innerHTML = dentroAuto(); return; }
   if (b.dataset.mappa) { const v = trovati[+b.dataset.mappa]; if (v && mostraRotta) mostraRotta(v); return; }
   if (b.dataset.strada) {
-    const { da, a } = scelta, k = [da[2], da[3], a[2], a[3]].join(); b.disabled = true;
+    const da = perAuto(scelta.da), a = perAuto(scelta.a), k = [da[2], da[3], a[2], a[3]].join(); b.disabled = true;
     try { const r = await fetch(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${da[3]},${da[2]};${a[3]},${a[2]}?overview=false`, { signal: scade(12000) }).then(x => x.json()); if (r.code !== 'Ok') throw 0; const kmS = r.routes[0].distance / 1000, minS = Math.round(r.routes[0].duration / 60); if (!(kmS > 0 && kmS < 3000 && minS > 0 && minS < 6000)) throw 0; strada = { k, km: kmS, min: minS }; if ($('auto-c')) $('auto-c').innerHTML = dentroAuto(); }
     catch { b.disabled = false; if ($('au-n')) $('au-n').textContent = L('Stima in linea d’aria: senza connessione non posso calcolare la strada.'); }
   } else if (b.dataset.ora) {
