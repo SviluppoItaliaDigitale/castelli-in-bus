@@ -324,11 +324,17 @@ if not zona:
             if l and t[j] not in viste_m[l] and 'R:' + t[j] in stops: n, la, lo = stops['R:' + t[j]]; viste_m[l][t[j]] = [n, float(la), float(lo)]
     KM = metro.catalogo(os.path.join(udr, 'stato', 'metro.json'), viste_m, letto); linee_di = collections.defaultdict(set)
     for l, v in KM.items():
-        m = MM.get(l) or dict(dal='', al='', giorni=giorni); calendario(f'R:m{l}', f'Roma Mobilità, metro {l}', m['dal'], m['al'], letto if viste_m.get(l) else v['verificata'], [g for g in m['giorni'] if m['dal'] and m['dal'] <= g <= m['al']])
-        for i in v['fermate']: linee_di[i].add(l)
+        m = MM.get(l) or dict(dal='', al='', giorni=giorni); ultima = max((f[3] for f in v.values()), default=''); tenute = collections.Counter()
+        calendario(f'R:m{l}', f'Roma Mobilità, metro {l}', m['dal'], m['al'], letto if viste_m.get(l) else ultima, [g for g in m['giorni'] if m['dal'] and m['dal'] <= g <= m['al']])
+        for i, f in v.items():
+            # una fermata che stanotte non e' nel file, mentre la linea c'e': degli altri orari della linea non si fida, per lei non si sa (una fonte senza giorni, con la sua data)
+            k = f'R:m{l}'
+            if i not in viste_m.get(l, {}) and (viste_m.get(l) or f[3] != ultima): k += ':' + f[3]; calendario(k, f'Roma Mobilità, metro {l}', '', '', f[3]); tenute[f[0]] += 1
+            linee_di[i].add(l); FONTI_DI.setdefault('R:' + i, set()).add(k)
+        if tenute and viste_m.get(l): print(f'metro {l}: fermate non più nel file, tenute con gli orari non garantiti:', ', '.join(sorted(tenute)))
     for i, ll in linee_di.items():
-        n, la, lo = next(KM[l]['fermate'][i] for l in sorted(ll)); q = stops.get('R:' + i); la, lo = (q[1], q[2]) if q else (la, lo)
-        stops['R:' + i] = (metro.nome(minusc(n) if n == n.upper() else n, ll), la, lo); CITATE.add('R:' + i); FONTI_DI['R:' + i] = {f'R:m{l}' for l in ll}
+        n, la, lo, _ = max((KM[l][i] for l in sorted(ll)), key=lambda f: f[3]); q = stops.get('R:' + i); la, lo = (q[1], q[2]) if q else (la, lo)
+        stops['R:' + i] = (metro.nome(minusc(n) if n == n.upper() else n, ll), la, lo); CITATE.add('R:' + i)
     senza = {l: dict(giorni=[metro.iso(g) for g in v['giorni']], al=metro.iso(v['al']), letto=CALENDARI[f'R:m{l}']['letto']) for l, v in MM.items() if v['giorni'] and f'R:m{l}' in CALENDARI}
     for l, v in senza.items(): print(f'metro {l}: orari non validi per {len(v["giorni"])} giorni, le stazioni restano con gli orari non garantiti')
     catalogo.scrivi(out + '.metro.json', senza)

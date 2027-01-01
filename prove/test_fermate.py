@@ -1,9 +1,9 @@
 """Prove del catalogo delle fermate: python3 -m unittest discover -s prove
 Girano gli script veri (prepara_gtfs.py, luoghi.py, zone.py) su dati finti piccoli, senza rete."""
-import csv, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, zipfile
+import csv, io, json, os, re, shutil, subprocess, sys, tempfile, time, unittest, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from finti import CENTRI, FERIALI, METRO, STRUMENTI, TUTTI, cartella, gtfs, lancia, roma
-import fermate, proroga, stato_js
+import fermate, metro, proroga, stato_js
 
 class Base(unittest.TestCase):
     def setUp(self): self.D = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.D)
@@ -124,6 +124,34 @@ class Metro(Base):
         """Le poche corse rimaste in un giorno incompleto non si mostrano come se fossero l'orario."""
         cartella(self.D); roma(f'{self.D}/roma.zip', metro=TUTTI, poche=['20270105']); self.prepara('20270104', '20270105'); self.assertEqual(self.corse_metro(), ['20270104'])
         self.assertEqual(set(self.stazioni('2027-01-04')), {'previsto'}); self.assertEqual(set(self.stazioni('2027-01-05')), {'ignoto'}); self.assertEqual(self.degradato()['C']['giorni'], ['2027-01-05'])
+    def test_fermata_sparita_con_la_linea_valida(self):
+        """Il caso del 1° gennaio 2027: notte 1 tutta la linea A, notte 2 senza Ottaviano, notte 3 senza linea A, poi tornano. Ottaviano non sparisce mai."""
+        via = {x[0] for x in METRO if x[1] == 'Ottaviano'}; self.assertEqual(len(via), 2); g = '2027-01-04'; O, T = 'Ottaviano, metro A', 'Anagnina, metro A'
+        def notte(giorno, **k):
+            roma(f'{self.D}/roma.zip', **{**dict(metro=TUTTI), **k}); t = time.mktime(time.strptime(giorno + ' 12', '%Y-%m-%d %H')); os.utime(f'{self.D}/roma.zip', (t, t)); self.prepara('20270104', '20270107')
+            self.assertEqual(len([x for x in self.l if x[0] == O]), 1); q = json.load(open(f'{self.D}/stato/metro.json'))['A']['fermate']; return {q[i][3] for i in via}
+        def fonte(nome):
+            k = [x[0] for x in self.l].index(nome); n = 0; v = self.c['voci']
+            for t, q in zip(v[::2], v[1::2]):
+                n += q
+                if k < n: return [self.c['fonti'][f] for f in self.c['tipi'][t][::2]]
+        fermate_corse = lambda: {t['stop_id'] for t in csv.DictReader(io.TextIOWrapper(zipfile.ZipFile(f'{self.D}/unito.zip').open('stop_times.txt'), 'utf-8'))}
+        cartella(self.D)
+        self.assertEqual(notte('2027-01-02'), {'2027-01-02'}); self.assertEqual([self.stato(O, g), self.stato(T, g)], [['previsto'], ['previsto']])
+        # il difetto: la linea e' valida, la fermata no
+        self.assertEqual(notte('2027-01-03', senza=via), {'2027-01-02'}); self.assertEqual([self.stato(O, g), self.stato(T, g)], [['ignoto'], ['previsto']])
+        self.assertEqual(fonte(O), [['Roma Mobilità, metro A', '', '', '2027-01-02', []]]); self.assertFalse({'R:' + i for i in via} & fermate_corse()); self.assertEqual(self.degradato(), {}); self.assertEqual(self.corse_metro(), ['20270104', '20270105', '20270106', '20270107'])
+        self.assertEqual(notte('2027-01-04', linee_si=('B', 'B1', 'C'), senza=via), {'2027-01-02'}); self.assertEqual([self.stato(O, g), self.stato(T, g), self.stato('Laurentina, metro B', g)], [['ignoto'], ['ignoto'], ['previsto']]); self.assertEqual(set(self.degradato()), {'A'})
+        self.assertEqual([fonte(O)[0][3], fonte(T)[0][3]], ['2027-01-02', '2027-01-03'])
+        self.assertEqual(notte('2027-01-05'), {'2027-01-05'}); self.assertEqual(self.stato(O, g), ['previsto']); self.assertEqual(set(self.stazioni(g)), {'previsto'}); self.assertEqual(self.degradato(), {})
+    def test_inventario_metro(self):
+        """Una fermata nuova entra, si ricorda e non esce; esce solo con una cessazione scritta, con giorno e fonte. Una memoria vecchia o rovinata non fa perdere niente."""
+        m = f'{self.D}/stato/metro.json'; base = dict(verificata='2026-12-31', fermate=[['A1', 'Uno', 41.9, 12.5, ['A']]]); uno = ['Uno', 41.9, 12.5]; due = ['Due', 41.8, 12.4]; K = lambda viste, data, **k: metro.catalogo(m, viste, data, {**base, **k})
+        self.assertEqual(set(K(dict(A=dict(A1=uno, A2=due)), '2027-01-01')['A']), {'A1', 'A2'}); self.assertEqual(K(dict(A=dict(A1=uno)), '2027-01-02')['A'], dict(A1=uno + ['2027-01-02'], A2=due + ['2027-01-01']))
+        self.assertEqual(K({}, '2027-01-03')['A'], dict(A1=uno + ['2027-01-02'], A2=due + ['2027-01-01']))
+        fine = dict(A2=dict(data='2027-01-03', fonte='avviso ufficiale')); self.assertEqual(set(K({}, '2027-01-04', cessate=fine)['A']), {'A1'}); self.assertEqual(K(dict(A=dict(A2=due)), '2027-01-05', cessate=fine)['A']['A2'][3], '2027-01-05')
+        with self.assertRaises(AssertionError): K({}, '2027-01-06', cessate=dict(A1=dict(data='2027-01-06')))
+        json.dump(dict(A=dict(verificata='2027-01-01', fermate=dict(A2=due)), B='rotta'), open(m, 'w')); self.assertEqual(K({}, '2027-01-07')['A'], dict(A1=uno + ['2026-12-31'], A2=due + ['2027-01-01']))
     def test_guasto_generale_blocca(self):
         """Senza autobus e tram di oggi il file di Roma e' guasto: l'aggiornamento si ferma, anche se la metro c'e'."""
         roma(f'{self.D}/roma.zip', bus=[g for g in TUTTI if g < '20270104'], metro=TUTTI); r = self.utili('2027-01-04'); self.assertNotEqual(r.returncode, 0); self.assertEqual(r.stdout, ''); self.assertIn('mi fermo', r.stderr)
