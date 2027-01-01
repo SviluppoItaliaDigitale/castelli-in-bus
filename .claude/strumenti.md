@@ -23,16 +23,29 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | `calendario_campania.json` | Calendario scolastico della Campania, feste e riduzioni serali di AIR: da aggiornare a mano |
 | `tracciati.py` | Prepara i tracciati delle linee per la cartina dai file delle aziende, alleggeriti e divisi in otto file per zona |
 | `fonti.json` | Elenco delle fonti degli orari locali, zona per zona: da dove si scaricano, in che ordine si leggono, come si chiamano nell'app. La voce «indirizzi» elenca le fonti prese da chi le pubblica invece che da Transitous (Tper, GrandaBus, autobus della Regione Piemonte) |
-| `giorni_utili.py` | Dice da quale giorno e per quanti giorni gli orari sono completi |
+| `giorni_utili.py` | Dice da quale giorno e per quanti giorni gli orari di Roma (autobus e tram) sono validi; se mancano oggi ferma l'aggiornamento |
+| `metro.py` | La metro di Roma senza orari validi: toglie le corse di quei giorni, tiene le stazioni con gli orari «non garantiti» e segna lo stato «degradato» |
+| `metro_roma.json` | Le 154 banchine della metro di Roma: nome, posizione, linee e giorno in cui sono state verificate |
 | `prepara_gtfs.py` | Unisce gli orari in un archivio solo: il Lazio, oppure una delle dieci zone d'Italia; toglie le corse che due fonti pubblicano uguali; raccoglie i tracciati delle linee; scrive a parte (`.ferme.json`) le fermate pubblicate dalle aziende ma senza corse nei giorni preparati, perché restino cercabili |
 | `genera_orari.mjs` | Trasforma l'archivio nei file compatti che l'app legge (usa minotor) |
 | `posti.py` | Rilegge scuole, luoghi pubblici, frazioni e città da OpenStreetMap e Overture Maps; scrive per l'app `www/frazioni.json`, con le frazioni e i quartieri del resto d'Italia |
 | `luoghi.py` | Prepara l'elenco dei luoghi che si possono cercare nell'app, comprese le fermate senza corse nei giorni preparati |
 | `zone.py` | Prepara le fermate di ogni zona d'Italia (anche quelle senza corse nei giorni preparati), segna le stazioni dei treni e scrive la griglia che dice quale zona serve un punto: celle di un quarto di grado, più le celle piccole dei confini fra regioni; vince la zona con più passaggi alle fermate |
+| `fermate.py` | Il catalogo delle fermate: per ogni fermata la fonte, i giorni che il suo orario copre e quelli in cui passa almeno una corsa (`dati/calendari.json`, `dati/ZONA-calendari.json`); la posizione dei centri principali quando la loro fermata manca; la memoria delle fermate di una fonte che una notte non c'è. Con `fermate.py www` controlla che elenco e calendario vadano d'accordo prima di pubblicare |
+| `centri.json` | I 35 centri principali: fermata fissa, ente, posizione e giorno in cui è stata verificata |
 | `tabelloni.py` | Collega ogni stazione al suo tabellone ufficiale di RFI (legge solo l'elenco delle stazioni) |
 | `carburanti.py` | Legge i prezzi medi dei carburanti dal Ministero delle Imprese e del Made in Italy |
 | `aeroporti.py` | Rilegge le partenze dei bus per Roma dai siti di Rome Airport Bus e SIT Bus Shuttle |
 | `scioperi.py` | Legge gli scioperi dal sito del Ministero dei Trasporti |
+
+## Prove
+
+| Cosa | Dove | A cosa serve |
+|---|---|---|
+| Prove degli script | `prove/test_fermate.py`, `finti.py`, `stato_js.py` | Fanno girare gli script veri su dati finti piccoli: Capodanno, codici che mancano, feriale, orario finito, fonte assente, altre zone. Solo Python 3 e Node |
+| Prove degli stati | `prove/stati.test.mjs` | Regole di `www/stati.js` e testi in tutte le lingue |
+| Prova nel browser | `prove/browser.cjs` | L'app in Chromium a 375 e 1280 punti, con i dati veri; serve Playwright, non entra nell'app e su GitHub non gira |
+| Lavoro di controllo | `.github/workflows/prove.yml` | Le prime due, più il guardiano, a ogni proposta di modifica; sola lettura, nessun segreto |
 
 ## Disegni
 

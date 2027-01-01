@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Per ogni zona d'Italia prepara l'elenco delle fermate locali (luoghi-ZONA.json) e la griglia che dice quale zona serve un punto (zone.json).
 Ogni fermata e' [nome, azienda, latitudine, longitudine]; un quinto valore, 1, segna le stazioni dove fermano i treni.
+Accanto scrive dati/ZONA-calendari.json: di che fonte e' ogni fermata, che giorni copre e in quali passa almeno una corsa (fermate.py).
 La griglia ha celle di un quarto di grado: vince la zona con piu' passaggi alle fermate (contare le fermate non basta:
 a Isernia quelle di una linea che arriva da Napoli sono piu' numerose di quelle dei bus del Molise). Sui confini fra regioni una cella cosi' grande toglie
 i mezzi locali alla citta' che ha meno fermate (Isernia, Carrara): sotto la chiave "+" ci sono le celle di un ventesimo di grado
@@ -9,6 +10,7 @@ Di ogni zona ricorda dove passano i suoi mezzi (stato/celle-ZONA.json): se una n
 pubblicata la notte prima (tieni_zona.py), la griglia si fa con quei conti e la zona non perde le sue citta'.
 Uso: zone.py cartella_di_lavoro cartella_di_uscita"""
 import collections, csv, io, json, math, os, sys, zipfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fermate as catalogo
 D, U = sys.argv[1:3]; celle = collections.defaultdict(collections.Counter); fini = collections.defaultdict(collections.Counter)
 giu = lambda v: math.floor(v + .5)  # come Math.round di JavaScript
 cella = lambda la, lo: f'{giu(la * 4)},{giu(lo * 4)}'
@@ -38,22 +40,25 @@ for k in fonti.leggi()['zone']:
             print(k, 'tenuta la copia della notte prima:', len(g), 'celle')
         except Exception as e: print(k, 'copia tenuta ma senza i conti delle celle: per stanotte resta fuori dalla griglia', str(e)[:80])
         continue
-    E = json.load(open(f + '.etichette.json')); g = {}; out = []
+    E = json.load(open(f + '.etichette.json')); g = {}; out = []; voci = []; CAL = catalogo.Calendari(f)
+    def gia(n, e, la, lo, i):   # due fermate con lo stesso nome a pochi passi sono una voce sola: la seconda aggiunge le sue corse alla prima
+        for a, b, c in g.get((n, e), []):
+            if abs(a - la) + abs(b - lo) < .004: c.append(i); return True
+        c = [i]; g.setdefault((n, e), []).append((la, lo, c)); voci.append(c); return False
     tutte, ferro, passaggi = fermate(f, lambda i: i[0] == 'Z')
     for i, n, la, lo in tutte:
         la, lo = float(la), float(lo); conta(la, lo, k, passaggi[i]); e = E.get(i.split(':')[0] + ':') or 'bus'; n = ' '.join(n.split())
-        if len(n) < 2 or any(abs(a - la) + abs(b - lo) < .004 for a, b in g.get((n, e), [])): continue
-        g.setdefault((n, e), []).append((la, lo)); out.append([n, e, round(la, 5), round(lo, 5)] + ([1] if i in ferro else []))
+        if len(n) < 2 or gia(n, e, la, lo, i): continue
+        out.append([n, e, round(la, 5), round(lo, 5)] + ([1] if i in ferro else []))
     # fermate censite dalle aziende ma senza corse nei giorni preparati (linee scolastiche o stagionali; file .ferme.json di prepara_gtfs.py): restano cercabili,
     # cosi' ogni paese e ogni frazione ha le sue anche durante le vacanze. Non contano per la griglia delle zone
     nf = 0
-    try: ferme = json.load(open(f + '.ferme.json'))
-    except Exception as ex: ferme = []; print(k, 'fermate senza corse: file non letto,', str(ex)[:80])
-    for i, n, la, lo in ferme:
+    for i, n, la, lo in json.load(open(f + '.ferme.json', encoding='utf8')):
         if i[0] != 'Z': continue
         e = E.get(i.split(':')[0] + ':') or 'bus'; n = ' '.join(n.split())
-        if len(n) < 2 or any(abs(a - la) + abs(b - lo) < .004 for a, b in g.get((n, e), [])): continue
-        g.setdefault((n, e), []).append((la, lo)); out.append([n, e, round(la, 5), round(lo, 5)]); nf += 1
+        if len(n) < 2 or gia(n, e, la, lo, i): continue
+        out.append([n, e, round(la, 5), round(lo, 5)]); nf += 1
+    CAL.scrivi(f'{U}/dati/{k}-calendari.json', out, [CAL.voce(c) for c in voci])
     json.dump(out, open(f'{U}/luoghi-{k}.json', 'w'), ensure_ascii=False, separators=(',', ':')); print(k, len(out), 'fermate,', sum(len(x) > 4 for x in out), 'stazioni,', nf, 'senza corse in questi giorni')
     json.dump(MIE[k], open(f'{MEM}/celle-{k}.json.tmp', 'w'), separators=(',', ':')); os.replace(f'{MEM}/celle-{k}.json.tmp', f'{MEM}/celle-{k}.json')
 G = {c: v.most_common(1)[0][0] for c, v in celle.items()}; piu = {}

@@ -163,6 +163,12 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 .fasi .t{display:inline-block;margin:5px 0}
 .fasi small{display:block;color:var(--soft);font-size:14px}
 .stato{padding:20px 0;color:var(--soft)}
+/* stato di una fermata nel giorno scelto: segno e parole, il colore aiuta soltanto */
+.st{display:block;font-size:14px;font-weight:700;line-height:1.35;margin-top:3px}.avv .st,.avv2 .st,.sta .st,#m-st .st{display:inline;font-size:inherit;margin:0}
+.sta{font-size:15px;margin:6px 0 10px}.sug .st{font-size:13px;font-weight:600}
+#m-st{margin:8px 0 0;font-size:14px;line-height:1.35}
+#m-leg{position:absolute;inset-inline-start:8px;top:8px;display:flex;flex-direction:column;gap:3px;padding:7px 10px;background:#fffffff0;border-radius:10px;font-size:13px;line-height:1.25;color:#131c2b;box-shadow:0 2px 8px #0003;pointer-events:none}#m-leg:empty,.solo #m-leg{display:none}#m-leg span{display:flex;align-items:center;gap:6px}
+.lg{width:13px;height:13px;flex:none;border:2.500px solid #131c2b;border-radius:50%;background:#fff;position:relative;display:inline-block}.lg-nessuna::after{content:"";position:absolute;inset:-1px;background:linear-gradient(135deg,transparent 42%,#8c0a2a 42% 58%,transparent 58%)}.lg-ignoto::after{content:"?";position:absolute;inset:0;font:800 9px/8px Archivo,sans-serif;text-align:center;color:#7a4a00}
 </style>
 <div class="w" id="ris" aria-live="polite"><p class="stato">Caricamento…</p></div>
 </section>
@@ -306,8 +312,8 @@ input[type=text],input[type=date],input[type=time]{width:100%;height:50px;border
 </style>
 <dialog id="mappa" aria-label="Scegli sulla mappa">
 <div class="mt"><div><h2 id="m-t" translate="no"></h2><button type="button" id="m-x">Chiudi</button></div>
-<div class="mc"><button type="button" id="m-da" aria-pressed="true"><small>Partenza</small><span translate="no"></span></button><button type="button" id="m-aa" aria-pressed="false"><small>Destinazione</small><span translate="no"></span></button></div></div>
-<div class="mb"><canvas id="tela"></canvas><div class="zz"><button type="button" id="z-piu" aria-label="Ingrandisci">+</button><button type="button" id="z-meno" aria-label="Riduci">−</button></div></div>
+<div class="mc"><button type="button" id="m-da" aria-pressed="true"><small>Partenza</small><span translate="no"></span></button><button type="button" id="m-aa" aria-pressed="false"><small>Destinazione</small><span translate="no"></span></button></div><p id="m-st" aria-live="polite" translate="no" hidden></p></div>
+<div class="mb"><canvas id="tela"></canvas><div id="m-leg" translate="no"></div><div class="zz"><button type="button" id="z-piu" aria-label="Ingrandisci">+</button><button type="button" id="z-meno" aria-label="Riduci">−</button></div></div>
 <div class="mv az"><button type="button" id="m-ok">Trova il percorso</button><button type="button" id="m-az">Azzera</button></div>
 </dialog>
 <dialog id="cartina" aria-label="Cartina del percorso">
@@ -331,6 +337,7 @@ input,select,button{font-family:inherit}input[type=date],input[type=time]{-webki
 <script src="lingue.js"></script>
 <script src="disegni.js"></script>
 <script src="scene.js"></script>
+<script src="stati.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

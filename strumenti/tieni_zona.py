@@ -25,6 +25,7 @@ def tieni(D, Z, giorni):
     if not salva(f'{Z}-fermate.bin', f'dati/{Z}-fermate.bin', True) or not salva(f'luoghi-{Z}.json', f'luoghi-{Z}.json', False): return 0
     n = sum(salva(f'{Z}-o-{g}.bin', f'dati/{Z}-o-{g}.bin', True) for g in giorni)
     if not n: return 0
+    salva(f'{Z}-calendari.json', f'dati/{Z}-calendari.json', False)   # se non c'e' (copia di una versione di prima) la zona resta, senza gli stati delle fermate
     for k in range(8): salva(f'{Z}-tracciati-{k}.json', f'dati/{Z}-tracciati-{k}.json', False)
     os.makedirs(f'{D}/zone/dati', exist_ok=True)
     for f in os.listdir(T): shutil.copyfile(f'{T}/{f}', f'{D}/zone/{f}' if f.startswith('luoghi-') else f'{D}/zone/dati/{f}')
