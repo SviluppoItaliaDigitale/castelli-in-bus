@@ -329,7 +329,11 @@ $('azzera').addEventListener('click', () => { ricerca++; setTimeout(ricorda);
   modi = [0, 1, 2, 3, 4]; ordina = 'Consigliato'; primo = ''; mezziPrimi(); svelti(); filtri(); $('m-p').click();
   $('g').value = giornoVero(); $('o').value = hm(adesso()); riposo(); scrollTo(0, 0);
 });
-let scioperi = null, STATO = null, NOVITA = null;
+let scioperi = null, STATO = null, NOVITA = null, attesaSt = null;
+// stato delle fonti (stato.json): dice quali orari sono finiti. Se non si legge nessuna corsa si puo' dare per certa, e si riprova alla richiesta dopo.
+// Chi ne ha bisogno aspetta al massimo sei secondi
+const leggiStato = () => STATO || !leggiJ ? Promise.resolve() : attesaSt ||= leggiJ('dati/stato.json').then(x => { const o = y => y && typeof y === 'object' && !Array.isArray(y); if (!o(x) || !o(x.scaduti)) throw 0; STATO = x; infoStato(); if (elenco.length) disegnaLinee(true); }).catch(() => { attesaSt = null; });
+const aspettaStato = () => Promise.race([leggiStato(), new Promise(r => setTimeout(r, 6000))]), senzaStato = () => STATO ? '' : `<p class="avv2">⚠ ${L('Non riesco a controllare se questi orari sono ancora in vigore: verifica con l’azienda.')}</p>`;
 // i file che arrivano dalla rete sono dati, non pagine: si tengono solo le voci fatte come ci si aspetta, i testi si mostrano sempre come testo
 // e l'indirizzo della fonte vale solo se e' un sito pubblico italiano (.gov.it)
 const eGiorno = x => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x);
@@ -360,6 +364,12 @@ function scioperoPer(v) {
   const g = $('g').value;
   return (scioperi?.elenco || []).filter(x => x.dal <= g && x.al >= g && v.tratti.some(t => colpito(x, t))).map(x => `<p class="avv2">⚠ ${L('Sciopero')}: ${esc(x.aziende || '')}, ${esc(x.ore || '')}${x.stato === 'possibile' ? ', ' + L('possibile, da confermare') : ''}${x.fasce ? '. ' + L('Fasce garantite: {x}', { x: esc(x.fasce) }) : ''}. ${L('Controlla prima di partire.')}</p>`).join('');
 }
+// metro di Roma senza orari validi (stato.json, «degradato»): linea per linea, i giorni che mancano nel file di Roma. Quei giorni la metro non e' nei percorsi
+const metroManca = g => Object.entries(STATO?.degradato?.metro?.linee || {}).filter(([l, v]) => /^[A-Z]\d?$/.test(l) && Array.isArray(v?.giorni) && v.giorni.includes(g)).sort();
+function avvisoMetro(g) {
+  const m = metroManca(g); if (!m.length) return ''; const d = m.map(x => x[1].letto).filter(eGiorno).sort()[0];
+  return avviso(`<strong>${L('Metro di Roma, linee {x}', { x: esc(m.map(x => x[0]).join(', ')) })}</strong>: ${segnoStato('ignoto', g)}. ${L('In questo giorno la metro non è nei percorsi.')} ${esc(testoFonti([['Roma Mobilità', '', '', d || '']]))}.`);
+}
 // orario finito: l'azienda ha pubblicato gli orari fino a un certo giorno (stato.json); per i giorni dopo restano le linee con l'ultimo orario noto, e lo diciamo
 const dataAnno = g => { const [y, m, d] = g.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }); };
 const finitoIl = (t, zona, g) => { const d = STATO?.scaduti?.[t.udr === 'z' ? zona : '']?.[t.ente === 'Astral' ? 'Astral|' + (t.udr || 4) : t.ente]; return eGiorno(d) && g > d ? d : ''; };
@@ -371,9 +381,9 @@ const testoFuturo = d => L('Orario in vigore dal {d}: per questo giorno vale gi�
 function finitoPer(v) {
   const g = $('g').value, z = zonaDi(scelta.da), chi = new Map(), poi = new Map();
   for (const t of v.tratti) { const d = t.bus && finitoIl(t, t.z ?? z, g), f = t.bus && futuroDal(t, t.z ?? z, g); if (d) chi.set(gestore(t), d); if (f) poi.set(gestore(t), f); }
-  const b = v.tratti.filter(t => t.bus), s = !b.length || !STATO ? '' : chi.size || poi.size ? 'ignoto' : 'previsto';
+  const b = v.tratti.filter(t => t.bus), s = !b.length ? '' : b.some(t => statoCorse(t, t.z ?? z, g, salita(t)) === 'ignoto') ? 'ignoto' : 'previsto';
   // da quando abbiamo il file: lo dice la fermata di salita, che conosce la sua fonte
-  const fonti = [...new Map(s === 'ignoto' ? b.flatMap(t => { const l = voceDi(t.da, ...t.fa); return l ? STATI.stato(l.cal, l.tipo, g).fonti : []; }).map(f => [f[0], f]) : []).values()];
+  const fonti = [...new Map(s === 'ignoto' ? b.flatMap(t => statoVoce(salita(t), g)?.fonti || []).map(f => [f[0], f]) : []).values()];
   return (s === 'ignoto' ? `<p class="avv2">${segnoStato(s, g)}.${fonti.length ? ' ' + esc(testoFonti(fonti)) + '.' : ''}</p>` : s ? `<p class="sta">${segnoStato(s, g)}</p>` : '') + [...chi].map(([a, d]) => `<p class="avv2">⚠ <span translate="no">${esc(a)}</span>: ${testoFinito(d)}</p>`).join('') + [...poi].map(([a, d]) => `<p class="avv2">⚠ <span translate="no">${esc(a)}</span>: ${testoFuturo(d)}</p>`).join('');
 }
 // viaggio di notte nel giorno in cui cambia l'ora: fra le 2 e le 3 gli orari pubblicati possono non valere (un'ora non esiste o si ripete)
@@ -439,20 +449,31 @@ const segnoStato = (s, g) => s ? `<span class="st st-${s}">${SEGNO[s]} ${esc(tes
 const CALENDARI = new Map(), QUADRI = new Map(); let messi = 0;
 function attorno(la, lo, m) {
   if (messi > luoghi.length) { messi = 0; QUADRI.clear(); }
-  for (; messi < luoghi.length; messi++) { const l = luoghi[messi]; if (!l.cal) continue; const k = STATI.quadri(l[2], l[3], 0)[0], v = QUADRI.get(k); if (v) v.push(l); else QUADRI.set(k, [l]); }
+  for (; messi < luoghi.length; messi++) { const l = luoghi[messi]; if (!l.fe) continue; const k = STATI.quadri(l[2], l[3], 0)[0], v = QUADRI.get(k); if (v) v.push(l); else QUADRI.set(k, [l]); }
   const v = []; for (const k of STATI.quadri(la, lo, m)) for (const l of QUADRI.get(k) || []) { const d = dist(la, lo, l[2], l[3]) * 1000; if (d <= m) v.push([d, l]); }
   return v.sort((a, b) => a[0] - b[0]);
 }
-// la voce del catalogo che corrisponde a una fermata: stesso posto, oppure stesso nome a pochi passi (le due paline della stessa fermata sono una voce sola)
-const voceDi = (n, la, lo) => { const v = attorno(la, lo, 450), k = norm(testo(n)); return (v.find(x => x[1].n === k) || (v[0]?.[0] < 40 ? v[0] : null))?.[1] || null; };
+// di che tipo e' nel file dei luoghi la fermata di una linea ('' per le altre zone, dove l'azienda e' scritta in un altro modo)
+const tipoE = (ente, tipo, udr) => udr === 'z' ? '' : ente === 'Trenitalia' || ente === 'Italo' || ente === 'Cotral' && tipo !== 3 ? 'Treno' : NAVI.includes(ente) ? 'Porto' : ['Astral', 'Cotral', ...LUNGHI].includes(ente) ? ente : 'Roma';
+// la voce del catalogo che corrisponde a una fermata: stesso nome (le due paline della stessa fermata sono una voce sola) o stesso punto, e stessa azienda quando la si sa.
+// Se non e' sicuro quale sia non se ne prende nessuna: lo stato di un'altra fermata vicina sarebbe sbagliato
+function voceDi(n, la, lo, tipo) {
+  const v = attorno(la, lo, 450).filter(x => !tipo || x[1][1] === tipo), k = norm(testo(n)), pari = v.filter(x => x[1].n === k), qui = v.filter(x => x[0] < 5);
+  if (pari.length) return pari[0][0] < 5 || new Set(pari.map(x => x[1][1])).size === 1 ? pari[0][1] : null;
+  return qui.length === 1 ? qui[0][1] : null;
+}
+// stato di una voce del catalogo. Senza calendario (il file manca, o non corrisponde all'elenco) non si sa: «orari non garantiti», con l'azienda se la voce la nomina, senza date inventate
+const GENERICI = ['Roma', 'Treno', 'Porto', 'bus', 'Mappa'], statoVoce = (l, g) => !l ? null : l.cal ? STATI.stato(l.cal, l.tipo, g) : { s: 'ignoto', fonti: GENERICI.includes(l.ente || l[1]) ? [] : [[l.ente || l[1], '', '', '']] };
 function statoLuogo(l, g) {
   if (!l || l[4]) return null;
-  if (l.cal) return STATI.stato(l.cal, l.tipo, g);
-  if (l[1] === 'Centri') return STATI.insieme(attorno(l[2], l[3], 450).map(x => STATI.stato(x[1].cal, x[1].tipo, g)));
-  const v = eFermata(l) && voceDi(l[0], l[2], l[3]); return v ? STATI.stato(v.cal, v.tipo, g) : null;
+  if (l.fe) return statoVoce(l, g);
+  if (l[1] === 'Centri') return STATI.insieme(attorno(l[2], l[3], 450).map(x => statoVoce(x[1], g)));
+  return eFermata(l) ? statoVoce(voceDi(l[0], l[2], l[3], l[1] === 'Mappa' ? '' : l[1]), g) || { s: 'ignoto', fonti: [] } : null;
 }
-// le voci di un file dei luoghi con il loro calendario; se i due file non vanno d'accordo i luoghi restano, senza stato
-function conCalendario(l, c, z) { l = Array.isArray(l) ? l : []; const cal = STATI.apri(c, l); CALENDARI.set(z, cal); l.forEach((x, i) => { if (cal && cal.di[i] >= 0 && Array.isArray(x)) { x.cal = cal; x.tipo = cal.di[i]; } }); return l.filter(eLuogo); }
+// una fermata toccata sulla mappa o nell'elenco di una linea: si porta dietro la sua voce del catalogo, se c'e'
+const presa = (n, la, lo, v) => { const l = [testo(n), 'Mappa', la, lo]; if (v) { l.fe = 1; l.cal = v.cal; l.tipo = v.tipo; l.ente = v[1]; } return l; };
+// le voci di un file dei luoghi con il loro calendario; se manca, o i due file non vanno d'accordo, le fermate restano (fe) e il loro stato e' «non garantito»
+function conCalendario(l, c, z) { l = Array.isArray(l) ? l : []; const cal = STATI.apri(c, l); CALENDARI.set(z, cal); l.forEach((x, i) => { if (!eLuogo(x)) return; if (z || eFermata(x)) x.fe = 1; if (cal && cal.di[i] >= 0) { x.fe = 1; x.cal = cal; x.tipo = cal.di[i]; } }); return l.filter(eLuogo); }
 // fermate locali di una zona, con i loro stati: si leggono una volta sola, quando servono
 function leggiZona(z) {
   if (!z || !leggiJ || zoneLette.has(z)) return zoneLette.get(z) || Promise.resolve(false);
@@ -466,7 +487,7 @@ function statiScelti(g, senza, viaggi) {
   return ['da', 'a'].map(k => {
     const l = scelta[k], q = statoLuogo(l, g), vicina = viaggi && senza?.[k] === true && eFermata(l) ? ' ' + L('Il percorso usa la fermata servita più vicina.') : '', n = `<strong translate="no">${esc(l[0])}</strong>: `, tenuto = CALENDARI.get('')?.centri?.[l[0]];
     const nota = l[1] === 'Centri' && eGiorno(tenuto) ? `<p class="va">${n}${L('posizione dall’ultima copia verificata il {d}, perché questa fermata non è negli orari di oggi.', { d: dataAnno(tenuto) })}</p>` : '';
-    if (!q) return (senza?.[k] === true && eFermata(l) ? avviso(L('«{x}»: in questo giorno non risultano corse a questa fermata. Il percorso usa la fermata servita più vicina.', { x: esc(l[0]) })) : '') + nota;
+    if (!q) return nota;
     if (q.s === 'previsto') return `<p class="sta">${n}${segnoStato(q.s, g)}${vicina ? '.' + vicina : ''}</p>` + nota;
     return avviso(`${n}${segnoStato(q.s, g)}.${q.fonti.length ? ' ' + esc(testoFonti(q.fonti)) + '.' : ''}${vicina}`) + nota;
   }).join('');
@@ -477,7 +498,11 @@ function fuoriGiorni(g) {
   return avviso(`${segnoStato('ignoto', g)}. ${L('Orari disponibili fino al {d}.', { d: lungo(giorni.at(-1)) })}${fonti.length ? ' ' + esc(testoFonti(fonti)) + '.' : AGG?.giorno ? ' ' + L('Dati aggiornati il {d}.', { d: lungo(AGG.giorno) }) : ''}`);
 }
 // stato delle corse di un'azienda nel giorno g: se il suo orario per quel giorno e' finito o non e' ancora partito, le corse mostrate sono quelle dell'ultimo orario noto
-const statoCorse = (t, zona, g) => !STATO ? '' : !giorni.includes(g) || finitoIl(t, zona, g) || futuroDal(t, zona, g) ? 'ignoto' : 'previsto';
+// Senza stato.json, senza il calendario della fermata di salita o in una zona rimasta con la copia di prima non si puo' dire che sono previste.
+// v: la voce della fermata, quando c'e'
+const tenuta = z => Array.isArray(STATO?.zone_tenute) && STATO.zone_tenute.includes(z), senzaCal = z => CALENDARI.has(z) && !CALENDARI.get(z);
+const statoCorse = (t, zona, g, v = null) => { const z = t.udr === 'z' ? zona : ''; return !STATO || !giorni.includes(g) || t.tipo === 1 && t.ente === 'Atac' && metroManca(g).some(x => 'ME' + x[0] === t.n) || finitoIl(t, zona, g) || futuroDal(t, zona, g) || senzaCal(z) || tenuta(z) && statoVoce(v, g)?.s !== 'previsto' ? 'ignoto' : 'previsto'; };
+const salita = t => voceDi(t.da, ...t.fa, tipoE(t.ente, t.tipo, t.udr));
 const senzaZona = m => Array.isArray(m) && m.length ? avviso(L('Non riesco a scaricare i mezzi locali di {z}: per ora vedi solo treni e linee nazionali. Controlla la connessione e riprova.', { z: m.map(k => esc(NOMI_ZONE[k] || k)).join(', ') })) : '';
 
 async function cerca(ev) {
@@ -511,7 +536,7 @@ async function cerca(ev) {
   // conta solo le ricerche di percorso: una risposta superata si scarta, ma le altre richieste al motore (linee, fermate vicine) non la annullano
   const mia = ++ricerca, x = sard ? { percorsi: [], metri: 1e9 } : await chiedi({ giorno: gg, da: scelta.da, a: scelta.a, min: min + piu, verso, modi, primo, zda: zonaDi(scelta.da), za: zonaDi(scelta.a) }); if (mia !== ricerca) return;
   if (x.errore) { R.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
-  const manca = new Set(x.manca || []); if (!STATO && leggiJ) leggiJ('dati/stato.json').then(y => { STATO = y; infoStato(); }).catch(() => {});
+  const manca = new Set(x.manca || []); await aspettaStato(); if (mia !== ricerca) return;
   // fra mezzanotte e le tre contano anche le prime corse del giorno nuovo: si cerca in tutti e due i giorni e si tengono i percorsi migliori
   if (gg !== g && !sard) {
     const y = await chiedi({ giorno: g, da: scelta.da, a: scelta.a, min: h * 60 + m + piu, verso, modi, primo, zda: zonaDi(scelta.da), za: zonaDi(scelta.a) }); if (mia !== ricerca) return;
@@ -529,7 +554,7 @@ async function cerca(ev) {
   trovati = l; testata(sard ? [{ bus: 1, tipo: 4, ente: L('Navi') }] : l[0]?.tratti || []); scenePercorso(l[0]?.tratti || []);
   const nota = l.length || sard ? '' : avviso(L(primo ? 'Nessun percorso inizia con questo mezzo: provane un altro.' : 'Nessun collegamento trovato negli orari che abbiamo. Non vuol dire che non ci siano mezzi: prova un altro orario o una fermata vicina, oppure chiedi all’azienda.'));
   const vicino = x.metri <= 2500 ? `<article class="p"><h3>${L('a piedi')}</h3><div class="or"><b>${minuti(Math.max(1, Math.round(x.metri / 75)))}</b><span>${(x.metri / 1000).toLocaleString(LOC, { maximumFractionDigits: 1 })} km</span></div></article>` : '';
-  const t = motivi(l); if (chiave && l.length) t[0] = L(ordina)[0].toUpperCase() + L(ordina).slice(1); R.innerHTML = avvisoCapodanno(g, h * 60 + m) + avvisoCapodannoNme(g, h * 60 + m) + senzaZona([...manca]) + avvisoScioperi(g) + maltempo(h * 60 + m) + statiScelti(g, x.senza, l.length > 0) + voli(scelta.da, scelta.a) + busDiretti(scelta.da, scelta.a, h * 60 + m) + nota + (l.length || lontani ? '' : taxi([scelta.da[2], scelta.da[3]], [scelta.a[2], scelta.a[3]], 'Per questo tratto non abbiamo trovato mezzi pubblici: puoi farlo in taxi.')) + vicino + l.map((v, i) => carta(v, t[i], i)).join('') + altre(l) + isole() + inAereo() + inAuto() + lunghi() + (STATO || !l.length ? '' : `<p class="stato" style="font-size:14px">${L('Non riesco a controllare se questi orari sono ancora in vigore: verifica con l’azienda.')}</p>`) + `<p class="stato" style="font-size:14px">${L('Orari e prezzi sono indicativi: non siamo responsabili di errori di alcun genere.')}</p>`;
+  const t = motivi(l); if (chiave && l.length) t[0] = L(ordina)[0].toUpperCase() + L(ordina).slice(1); R.innerHTML = avvisoCapodanno(g, h * 60 + m) + avvisoCapodannoNme(g, h * 60 + m) + senzaZona([...manca]) + avvisoScioperi(g) + maltempo(h * 60 + m) + ([scelta.da, scelta.a].some(p => nelLazio(p[2], p[3])) ? avvisoMetro(g) : '') + statiScelti(g, x.senza, l.length > 0) + voli(scelta.da, scelta.a) + busDiretti(scelta.da, scelta.a, h * 60 + m) + nota + (l.length || lontani ? '' : taxi([scelta.da[2], scelta.da[3]], [scelta.a[2], scelta.a[3]], 'Per questo tratto non abbiamo trovato mezzi pubblici: puoi farlo in taxi.')) + vicino + l.map((v, i) => carta(v, t[i], i)).join('') + altre(l) + isole() + inAereo() + inAuto() + lunghi() + (l.length ? senzaStato() : '') + `<p class="stato" style="font-size:14px">${L('Orari e prezzi sono indicativi: non siamo responsabili di errori di alcun genere.')}</p>`;
   giornoT = gg; rtFino = Date.now() + 20 * 60000; tempoReale().catch(() => {});
 }
 const lungo = g => { const [y, m, d] = g.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }); };
@@ -699,12 +724,12 @@ async function vicini() {
   if (!scelta.vq) return vuotaVicino();
   ricorda(); const mia = ++giroV, R = $('vr'); R.innerHTML = attesa();
   scenari([sl(scelta.vq[2], scelta.vq[3])]); const x = await chiedi({ giorno: oggiG(), cosa: 'vicino', da: scelta.vq, min: adesso(), zona: zonaV = zonaDi(scelta.vq) }); if (mia !== giroV) return; if (x.errore) { R.innerHTML = avviso(L('Non riesco a leggere gli orari. Controlla la connessione e riprova.')); return; }
-  await aspettaZone(zonaV); if (mia !== giroV) return; const vero = iso(oraItalia()), vecchi = giorni.includes(vero) ? '' : avviso(`${segnoStato('ignoto', vero)}. ${L('Orari del {d}', { d: lungo(oggiG()) })}.`);
+  await Promise.all([aspettaZone(zonaV), aspettaStato()]); if (mia !== giroV) return; const vero = iso(oraItalia()), vecchi = giorni.includes(vero) ? '' : avviso(`${segnoStato('ignoto', vero)}. ${L('Orari del {d}', { d: lungo(oggiG()) })}.`);
   // le fermate qui intorno dove oggi non passa niente, o di cui non si sa: ci sono anche loro, con il loro stato
-  const altreF = attorno(scelta.vq[2], scelta.vq[3], 1000 / 1.3).map(([d, f]) => [d, f, STATI.stato(f.cal, f.tipo, vero).s]).filter(y => y[2] !== 'previsto').slice(0, 12), ferme = altreF.length ? `<h3 style="margin:22px 0 8px">${L('Altre fermate entro 1 km')}</h3>` + altreF.map(([d, f, s]) => `<div class="riga"><strong translate="no">${esc(f[0])}</strong><small>${esc(f[1])}, ${L('a piedi')} ${minuti(Math.max(1, Math.round(d * 1.3 / 75)))}</small>${segnoStato(s, vero)}</div>`).join('') : '';
-  const sz = vecchi + senzaZona(x.manca), l = x.dati.map(v => ({ ...v, ...scomponi(v.nome, v.tipo) })); if (!l.length) { testata([]); R.innerHTML = sz + avviso(L('Nessuna partenza entro circa 1 km nel resto della giornata.')) + ferme; return; }
+  const altreF = attorno(scelta.vq[2], scelta.vq[3], 1000 / 1.3).map(([d, f]) => [d, f, statoVoce(f, vero).s]).filter(y => y[2] !== 'previsto').slice(0, 12), ferme = altreF.length ? `<h3 style="margin:22px 0 8px">${L('Altre fermate entro 1 km')}</h3>` + altreF.map(([d, f, s]) => `<div class="riga"><strong translate="no">${esc(f[0])}</strong><small>${esc(f[1])}, ${L('a piedi')} ${minuti(Math.max(1, Math.round(d * 1.3 / 75)))}</small>${segnoStato(s, vero)}</div>`).join('') : '';
+  const sz = vecchi + senzaStato() + senzaZona(x.manca), l = x.dati.map(v => ({ ...v, ...scomponi(v.nome, v.tipo) })); if (!l.length) { testata([]); R.innerHTML = sz + avviso(L('Nessuna partenza entro circa 1 km nel resto della giornata.')) + ferme; return; }
   testata([...new Map(l.map(t => [quale(t) + colore(t), { ...t, bus: 1 }])).values()].slice(0, 4));
-  R.innerHTML = sz + l.map((t, i) => `${i === 0 ? '<h3 style="margin:14px 0 8px">' + L('La linea più vicina') + '</h3>' : i === 1 ? '<h3 style="margin:22px 0 8px">' + L('Altre linee entro 1 km') + '</h3>' : ''}<button type="button" class="riga" data-l="${esc(t.nome)}"${datiF(t)}><span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span><strong>→ ${nome(t.verso)}</strong><small>${nome(t.fermata)}, ${L('a piedi')} ${minuti(t.piedi)}</small><span class="ore">${t.ore.map(hm).join('&ensp;')}</span>${segnoStato(statoCorse(t, t.udr === 'z' ? zonaV : '', vero), vero)}</button>`).join('') + ferme;
+  R.innerHTML = sz + l.map((t, i) => `${i === 0 ? '<h3 style="margin:14px 0 8px">' + L('La linea più vicina') + '</h3>' : i === 1 ? '<h3 style="margin:22px 0 8px">' + L('Altre linee entro 1 km') + '</h3>' : ''}<button type="button" class="riga" data-l="${esc(t.nome)}"${datiF(t)}><span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span><strong>→ ${nome(t.verso)}</strong><small>${nome(t.fermata)}, ${L('a piedi')} ${minuti(t.piedi)}</small><span class="ore">${t.ore.map(hm).join('&ensp;')}</span>${segnoStato(statoCorse(t, t.udr === 'z' ? zonaV : '', vero, voceDi(t.fermata, ...t.p, tipoE(t.ente, t.tipo, t.udr))), vero)}</button>`).join('') + ferme;
 }
 // la fermata di una riga: posizione, verso della corsa, primo orario e minuti a piedi. Serve a mostrarla con il pallino pieno nell'elenco della linea
 const datiF = t => Array.isArray(t.p) && Number.isFinite(+t.p[0]) && Number.isFinite(+t.p[1]) ? ` data-p="${+t.p[0]},${+t.p[1]}" data-o="${+t.ore[0]}" data-w="${+t.piedi}" data-verso="${esc(t.verso)}"` : '';
@@ -768,9 +793,9 @@ function disegnaLinee(stessa) {
   const q = norm($('lq').value).split(' ').filter(Boolean), l = elenco.filter(t => (zonaL ? !enteL || t.ente === enteL : GRUPPI[filtro](t) && (!udrL || t.udr === udrL) && (!postoL || nomiLinea(t).includes(postoL))) && q.every(w => (' ' + t.q).includes(' ' + w)));
   const n = Math.max(1, Math.ceil(l.length / PER)); paginaL = Math.max(0, Math.min(paginaL, n - 1)); const a = paginaL * PER, v = l.slice(a, a + PER), [ind, av] = frecce(), num = x => (+x).toLocaleString(LOC);
   // oggi la linea passa? L'elenco tiene anche le linee che passano in un altro giorno (feriali): va detto
-  const oggiL = giornoVero(), statoL = t => { const s = statoCorse(t, zonaL, oggiL); return s === 'previsto' && t.g !== oggiL ? 'nessuna' : s; };
+  const oggiL = giornoVero(), statoL = t => { if (attesaSt && !STATO) return ''; const s = statoCorse(t, zonaL, oggiL); return s === 'previsto' && t.g !== oggiL ? 'nessuna' : s; };
   const pag = k => l.length > PER ? `<div class="sfoglia" translate="no"><button type="button" data-pag="-1"${paginaL ? '' : ' disabled'}>${ind} ${L('Indietro')}</button><select aria-label="${L('Linee: {n}', { n: l.length })}" data-pagina="${k}">${Array.from({ length: n }, (_, i) => `<option value="${i}"${i === paginaL ? ' selected' : ''}>${num(i * PER + 1)}–${num(Math.min(l.length, (i + 1) * PER))}</option>`).join('')}</select><button type="button" data-pag="1"${paginaL < n - 1 ? '' : ' disabled'}>${L('Avanti')} ${av}</button></div>` : '';
-  $('lr').innerHTML = `<p class="stato" style="padding:14px 0 6px">${L('Linee: {n}', { n: num(l.length) })}</p>` + pag(0) + v.map(t => `<button type="button" class="riga" data-l="${esc(t.nome)}"><span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span><strong>${esc(t.udr === 'z' ? t.ente + ' → ' + testo(t.area || '') : ['Cotral', 'Trenitalia', ...LUNGHI, ...NAVI].includes(t.ente) ? t.area : gestore(t))}</strong>${segnoStato(statoL(t), oggiL)}</button>`).join('') + pag(1) + (v.length > 12 ? `<p style="text-align:center;margin:0"><button type="button" class="ar-t" data-su="1">↑ ${L('Filtri')}</button></p>` : '');
+  $('lr').innerHTML = (attesaSt ? '' : senzaStato()) + (!zonaL && ['Tutte', 'ATAC', 'Metro'].includes(filtro) ? avvisoMetro(oggiL) : '') + `<p class="stato" style="padding:14px 0 6px">${L('Linee: {n}', { n: num(l.length) })}</p>` + pag(0) + v.map(t => `<button type="button" class="riga" data-l="${esc(t.nome)}"><span class="t" style="--ente:${colore(t)}">${esc(linea(t))}</span><strong>${esc(t.udr === 'z' ? t.ente + ' → ' + testo(t.area || '') : ['Cotral', 'Trenitalia', ...LUNGHI, ...NAVI].includes(t.ente) ? t.area : gestore(t))}</strong>${segnoStato(statoL(t), oggiL)}</button>`).join('') + pag(1) + (v.length > 12 ? `<p style="text-align:center;margin:0"><button type="button" class="ar-t" data-su="1">↑ ${L('Filtri')}</button></p>` : '');
   // se le parole dei pulsanti sono lunghe l'elenco delle pagine va a capo, largo quanto lo schermo
   for (const e of $('lr').querySelectorAll('.sfoglia')) e.classList.toggle('capo', e.querySelector('select').offsetWidth < 84);
 }
@@ -792,9 +817,10 @@ async function mostraLinea(n, da, zl = zonaV, mia = null) {
     const y = pass.find(y => dir(y) && v[y[0]].corse.some(o => o[y[1]] === mia.ora)) || pass.find(dir) || pass[0];
     if (y) { yMia = y; i = y[0]; c = v[i].corse.findIndex(o => o[y[1]] === mia.ora); if (c < 0) c = Math.max(0, v[i].corse.findIndex(o => o[y[1]] >= ora)); } else prossima(); }
   const fin = finitoIl(t, /\|z$/.test(n) ? zl : '', g), fut = futuroDal(t, /\|z$/.test(n) ? zl : '', g), cam = cambiata(t, /\|z$/.test(n) ? zl : '');
+  await aspettaStato();
   // stato di oggi e del giorno mostrato: se oggi la linea non passa si vedono gli orari del primo giorno in cui passa, e lo si dice
   const oggiV = giornoVero(), zt = /\|z$/.test(n) ? zl : '', sg = statoCorse(t, zt, g), so = g === oggiV ? '' : statoCorse(t, zt, oggiV) === 'previsto' ? 'nessuna' : statoCorse(t, zt, oggiV), statiL = (so ? `<p class="sta">${segnoStato(so, oggiV)}</p>` : '') + (sg ? `<p class="sta">${segnoStato(sg, g)}</p>` : '');
-  U.innerHTML = `<button type="button" id="ind" style="font-weight:700;color:var(--tinta);padding:0">${L('Torna indietro')}</button><h2 style="margin-top:6px"><span class="t" style="--ente:${colore(t)};font-size:22px;padding:5px 12px">${esc(linea(t))}</span></h2><p style="margin-top:8px">${esc(dett(t))}. ${L('Orari del {d}', { d: lungo(g) })}</p>${statiL}${fin ? `<p class="avv2">⚠ ${testoFinito(fin)}</p>` : ''}${fut ? `<p class="avv2">⚠ ${testoFuturo(fut)}</p>` : ''}${cam ? `<p class="avv2">${esc(data(cam.g))}. ${testoCambiata(cam.c)}</p>` : ''}<p style="margin-top:6px;color:var(--soft)">${L('Tocca una fermata per sceglierla come partenza o destinazione.')}</p><div class="due"><div><label for="lv">${L('Percorso')}</label><select id="lv">${v.map((x, k) => `<option value="${k}">${nome(x.fermate[0])} → ${nome(x.fermate.at(-1))} (${L('Fermate: {n}', { n: x.fermate.length })})</option>`).join('')}</select></div><div><label for="lc">${L('Corsa in partenza alle')}</label><select id="lc"></select></div></div><button type="button" class="azz" id="cart-b">${L('Cartina del percorso')}</button><ol class="ferm" id="lfm" style="--ente:${colore(t)}"></ol>`;
+  U.innerHTML = `<button type="button" id="ind" style="font-weight:700;color:var(--tinta);padding:0">${L('Torna indietro')}</button><h2 style="margin-top:6px"><span class="t" style="--ente:${colore(t)};font-size:22px;padding:5px 12px">${esc(linea(t))}</span></h2><p style="margin-top:8px">${esc(dett(t))}. ${L('Orari del {d}', { d: lungo(g) })}</p>${senzaStato()}${statiL}${fin ? `<p class="avv2">⚠ ${testoFinito(fin)}</p>` : ''}${fut ? `<p class="avv2">⚠ ${testoFuturo(fut)}</p>` : ''}${cam ? `<p class="avv2">${esc(data(cam.g))}. ${testoCambiata(cam.c)}</p>` : ''}<p style="margin-top:6px;color:var(--soft)">${L('Tocca una fermata per sceglierla come partenza o destinazione.')}</p><div class="due"><div><label for="lv">${L('Percorso')}</label><select id="lv">${v.map((x, k) => `<option value="${k}">${nome(x.fermate[0])} → ${nome(x.fermate.at(-1))} (${L('Fermate: {n}', { n: x.fermate.length })})</option>`).join('')}</select></div><div><label for="lc">${L('Corsa in partenza alle')}</label><select id="lc"></select></div></div><button type="button" class="azz" id="cart-b">${L('Cartina del percorso')}</button><ol class="ferm" id="lfm" style="--ente:${colore(t)}"></ol>`;
   const corse = () => { $('lc').innerHTML = v[i].corse.map((x, k) => `<option value="${k}"${k === c ? ' selected' : ''}>${hm(x[0])}</option>`).join(''); fm(); }, fm = () => { const x = v[i]; $('lfm').innerHTML = x.fermate.map((f, k) => `<li><time>${hm(x.corse[c][k])}</time><div><button type="button" class="fs" data-f="${k}" aria-expanded="false">${nome(f)}</button>${eMia(x, k) && mia.piedi > 0 ? `<small>${L('a piedi')} ${minuti(mia.piedi)}</small>` : ''}</div></li>`).join(''); segna(); },
     // pallino pieno sulle fermate che interessano: quella vicina da cui si e' aperta la linea e quelle scelte come partenza o destinazione
     segna = () => { const x = v[i]; [...$('lfm').children].forEach((li, k) => { const s = eMia(x, k) || [scelta.da, scelta.a].some(l => l && stessaF(l, x.fermate[k], x.punti[k])); li.classList.toggle('mia', s); if (s) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current'); }); };
@@ -804,7 +830,7 @@ async function mostraLinea(n, da, zl = zonaV, mia = null) {
   $('cart-b').onclick = () => cartina(n, /\|z$/.test(n) ? zl : '', t, v[i], v[i].corse[c], new Set([...$('lfm').children].flatMap((li, k) => li.classList.contains('mia') || li.classList.contains('tocca') ? [k] : [])), sg && testoStato(sg, g));
   $('lfm').onclick = e => {
     const q = e.target.closest('[data-q]'), b = e.target.closest('[data-f]'), box = $('lfm').querySelector('.qui');
-    if (q) { const k = +box.dataset.k, x = v[i].punti[k]; scegli(q.dataset.q, [testo(v[i].fermate[k]), 'Mappa', x[0], x[1]]); q.textContent = '✓ ' + q.textContent; segna(); return; }
+    if (q) { const k = +box.dataset.k, x = v[i].punti[k]; scegli(q.dataset.q, presa(v[i].fermate[k], x[0], x[1], voceDi(v[i].fermate[k], x[0], x[1], tipoE(t.ente, t.tipo, t.udr)))); q.textContent = '✓ ' + q.textContent; segna(); return; }
     if (!b) return; const gia = b.nextElementSibling === box && box; box?.previousElementSibling.setAttribute('aria-expanded', 'false'); box?.closest('li').classList.remove('tocca'); box?.remove(); if (gia) return;
     b.setAttribute('aria-expanded', 'true'); b.closest('li').classList.add('tocca'); b.insertAdjacentHTML('afterend', `<div class="qui" data-k="${esc(b.dataset.f)}"><button type="button" data-q="da">${L('Parto da qui')}</button><button type="button" data-q="a">${L('Arrivo qui')}</button></div>`);
   };
@@ -936,7 +962,7 @@ async function cartina(n, zona, t, x, orari, mie, stato) {
     if (rotta) return zoom(1.8, x, y);
     let m = null, dm = 34; for (const p of punti) { const d = Math.hypot(p.sx - x, p.sy - y) - (p.b ? 6 : 0); if (d < dm) { dm = d; m = p; } }
     if (!m) { const km = z * KM; zoom(km < 22 ? Math.min(3, 26 / km) : 1.8, x, y); return; }
-    sel[passo] = m.b ? m.l : m.k ? m.l : [testo(m.n), 'Mappa', m.lat, m.lon]; ultimoT = sel[passo]; if (passo === 'da') passo = 'a'; stato();
+    sel[passo] = m.b ? m.l : m.k ? m.l : presa(m.n, m.lat, m.lon, m.l); ultimoT = sel[passo]; if (passo === 'da') passo = 'a'; stato();
   }
   const dita = new Map(); let mosso = 0, molte = false;
   T.addEventListener('pointerdown', e => { T.setPointerCapture(e.pointerId); if (!dita.size) { mosso = 0; molte = false; } dita.set(e.pointerId, [e.offsetX, e.offsetY]); if (dita.size > 1) molte = true; });
@@ -959,9 +985,11 @@ async function cartina(n, zona, t, x, orari, mie, stato) {
   const TIPI_E = { Treno: 2, Porto: 4 }, coloreE = e => (COL[{ Roma: 'Atac', Porto: 'Laziomar' }[e] || e] || COL.altro).split(';')[0];
   let giornoM = '';
   function componi() {
-    if (!dati || dati.finto) return; giornoM = eGiorno($('g').value) ? $('g').value : giornoVero(); const visti = new Set(), st = l => l ? STATI.stato(l.cal, l.tipo, giornoM) : null;
-    dati.punti = rete.map(p => { const l = voceDi(p[0], p[1], p[2]); if (l) visti.add(l); return { n: p[0], lat: p[1], lon: p[2], x: mx(p[2]), y: my(p[1]), t: p[3], c: p[3] < 3 ? '#131c2b' : (COL[p[4]] || COL.altro).split(';')[0], q: st(l), l }; });
-    for (const l of luoghi) if (l.cal && !visti.has(l)) { const t = l.f ? 2 : TIPI_E[l[1]] ?? 3; dati.punti.push({ n: l[0], lat: l[2], lon: l[3], x: mx(l[3]), y: my(l[2]), t, c: t < 3 ? '#131c2b' : coloreE(l[1]), q: st(l), l, k: 1 }); }
+    if (!dati || dati.finto) return; giornoM = eGiorno($('g').value) ? $('g').value : giornoVero(); const visti = new Set(), st = l => statoVoce(l, giornoM) || { s: 'ignoto', fonti: [] };
+    dati.punti = rete.map(p => { const l = voceDi(p[0], p[1], p[2], tipoE(p[4], p[3])); if (l) visti.add(l); return { n: p[0], lat: p[1], lon: p[2], x: mx(p[2]), y: my(p[1]), t: p[3], c: p[3] < 3 ? '#131c2b' : (COL[p[4]] || COL.altro).split(';')[0], q: st(l), l }; });
+    // la stessa stazione pubblicata anche da Italo con un nome un po' diverso si disegna una volta sola, con la voce del catalogo
+    dati.punti = dati.punti.filter(p => p.l || p.t !== 2 || !attorno(p.lat, p.lon, 450).some(x => x[1][1] === 'Treno'));
+    for (const l of luoghi) if (l.fe && !visti.has(l)) { const t = l.f ? 2 : l[1] === 'Roma' && /, metro [A-Z/\d]+$/.test(l[0]) ? 1 : TIPI_E[l[1]] ?? 3; dati.punti.push({ n: l[0], lat: l[2], lon: l[3], x: mx(l[3]), y: my(l[2]), t, c: t < 3 ? '#131c2b' : coloreE(l[1]), q: st(l), l, k: 1 }); }
     $('m-leg').innerHTML = `<b>${esc(giornoL(giornoM))}</b>` + [['previsto', 'Corse previste'], ['nessuna', 'Nessuna corsa prevista'], ['ignoto', 'Orari non garantiti']].map(([s, t]) => `<span><i class="lg lg-${s}"></i>${esc(L(t))}</span>`).join('');
   }
   // arrivati sopra un'altra zona d'Italia, abbastanza vicini da vedere le fermate: si leggono le sue
@@ -1107,7 +1135,7 @@ document.addEventListener('click', async e => {
     const v = trovati[+b.dataset.cond]; if (!v) return;
     const t = [`${scelta.da[0]} → ${scelta.a[0]}`, `${data($('g').value)}, ${hm(v.parte)} – ${hm(v.arriva)} (${dur(v.durata)})`, ...v.tratti.filter(x => x.bus || x.nav || x.taxi).map(x => x.bus ? `${hm(x.p)} ${linea(x)}: ${testo(x.da)} → ${hm(x.r)} ${testo(x.a)}` : x.nav || 'Taxi'), 'Italia mobilità'].join('\n');
     try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); b.textContent = '✓ ' + L('Condividi'); } } catch {}
-  } else if (b.dataset.vai) { const p = PORTI[b.dataset.vai]; if (!p) return; scegli('a', [p[0], 'Porto', p[1], p[2]]); cerca(); scrollTo(0, 0); }
+  } else if (b.dataset.vai) { const p = PORTI[b.dataset.vai]; if (!p) return; scegli('a', [p[0], p[0].startsWith('Stazione') ? 'Treno' : 'Porto', p[1], p[2]]); cerca(); scrollTo(0, 0); }
   else {
     const k = b.dataset.sv; if (k === 'via') { mem.set('casa', null); mem.set('lavoro', null); return svelti(); }
     const p = mem.get(k); if (!p) { if (scelta.da && $('da').value === scelta.da[0]) { mem.set(k, [...scelta.da].slice(0, 8)); svelti(); } else $('ris').innerHTML = avviso(L('Scrivi il luogo in Partenza, poi tocca di nuovo: lo salvo qui.')); return; }
@@ -1475,7 +1503,7 @@ leggiMeteo(); setInterval(() => { if (!document.hidden) leggiMeteo(); }, 18e5); 
     scioperi = soloScioperi(await leggi('scioperi.json').catch(() => null)); luoghi = conCalendario(l, cal, ''); if (luoghi.length < 100) throw new Error('luoghi'); luoghi.forEach(x => indice(x, /^Fiumicino( aeroporto)?,/.test(x[0]) ? 'fco aeroporto leonardo da vinci ' + (x[4] ? 'navetta' : '') : x[0].startsWith('Ciampino aeroporto') ? 'cia pastine' : '')); luoghi.push(...luoghiAziende(), ...luoghiNavette(), ...AEROPORTI.slice(2).map(x => { const l = [x[1] + ' aeroporto', 'Centri', x[2], x[3]]; indice(l, x[0].toLowerCase() + ' ' + x[7]); return l; })); giorni = Array.isArray(g) ? g.filter(eGiorno).sort() : []; if (!giorni.length) throw new Error('giorni');
     [ZONE_C, CARB, AGG] = await Promise.all([leggi('dati/zone.json').catch(() => ({})), leggi('carburanti.json').catch(() => null), leggi('dati/aggiornato.json').catch(() => null)]); if (!ZONE_C || typeof ZONE_C !== 'object') ZONE_C = {}; if (!eGiorno(AGG?.giorno)) AGG = null;
     CARB = CARB && typeof CARB === 'object' ? { data: eGiorno(CARB.data) ? CARB.data : '', prezzi: Object.fromEntries(Object.entries(CARB.prezzi || {}).filter(([k, v]) => CONS[k] && Number.isFinite(v) && v > 0 && v < 20)) } : null;
-    { const ci = new Set(Object.values(ZONE_C).filter(x => typeof x === 'string' && /^[a-z]{0,3}$/.test(x))); $('lz').innerHTML = `<option value="">${esc(L('Lazio e linee nazionali'))}</option>` + [...Object.keys(NOMI_ZONE).filter(k => ci.has(k)), ...[...ci].filter(k => k && !NOMI_ZONE[k]).sort()].map(k => `<option value="${esc(k)}">${esc(NOMI_ZONE[k] || k)}</option>`).join(''); $('lz').closest('.camp').hidden = ci.size < 1; } leggi('aeroporti.json').then(x => { for (const [k, v] of Object.entries(x?.ore || {})) if (k in ORE && typeof v === 'string' && /^\d\d:\d\d( \d\d:\d\d){0,200}$/.test(v)) ORE[k] = v; }).catch(() => {}); leggi('rfi.json').then(x => { RFI = x || {}; }).catch(() => {}); leggi('dati/stato.json').then(x => { STATO = x; infoStato(); if (elenco.length) disegnaLinee(true); }).catch(() => {}); leggi('dati/novita.json').then(x => { NOVITA = x; }).catch(() => {});
+    { const ci = new Set(Object.values(ZONE_C).filter(x => typeof x === 'string' && /^[a-z]{0,3}$/.test(x))); $('lz').innerHTML = `<option value="">${esc(L('Lazio e linee nazionali'))}</option>` + [...Object.keys(NOMI_ZONE).filter(k => ci.has(k)), ...[...ci].filter(k => k && !NOMI_ZONE[k]).sort()].map(k => `<option value="${esc(k)}">${esc(NOMI_ZONE[k] || k)}</option>`).join(''); $('lz').closest('.camp').hidden = ci.size < 1; } leggi('aeroporti.json').then(x => { for (const [k, v] of Object.entries(x?.ore || {})) if (k in ORE && typeof v === 'string' && /^\d\d:\d\d( \d\d:\d\d){0,200}$/.test(v)) ORE[k] = v; }).catch(() => {}); leggi('rfi.json').then(x => { RFI = x || {}; }).catch(() => {}); leggiStato(); leggi('dati/novita.json').then(x => { NOVITA = x; }).catch(() => {});
     const d = oraItalia(), oggi = iso(d); $('g').min = giorni[0];   // nessun giorno massimo: oltre l'ultimo giorno preparato l'app dice che gli orari non sono garantiti
     $('g').value = giornoVero(); $('o').value = hm(d.getHours() * 60 + d.getMinutes());
     lingua();

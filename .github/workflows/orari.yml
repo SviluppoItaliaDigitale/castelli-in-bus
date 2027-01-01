@@ -33,7 +33,7 @@ jobs:
       - name: Già aggiornato oggi?
         id: oggi
         run: |
-          G=$(curl -sf --max-time 30 https://sviluppoitaliadigitale.github.io/castelli-in-bus/dati/aggiornato.json | python3 -c 'import json,sys; d=json.load(sys.stdin); print("" if d.get("mancano") else d["giorno"])' 2>/dev/null || true)
+          G=$(curl -sf --max-time 30 https://sviluppoitaliadigitale.github.io/castelli-in-bus/dati/aggiornato.json | python3 -c 'import json,sys; d=json.load(sys.stdin); print("" if d.get("mancano") or d.get("degradato") else d["giorno"])' 2>/dev/null || true)
           # «giorno» è il giorno in cui i dati sono stati pubblicati. Un giro partito prima di mezzanotte e finito dopo pubblica con il giorno nuovo
           # orari che cominciano dal giorno prima: per questo si guarda anche il primo giorno degli orari (giorni.json). Se non si legge, si rifà.
           P=$(curl -sf --max-time 30 https://sviluppoitaliadigitale.github.io/castelli-in-bus/dati/giorni.json | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])' 2>/dev/null || true)

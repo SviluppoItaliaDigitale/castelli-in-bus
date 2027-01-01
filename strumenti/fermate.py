@@ -38,20 +38,22 @@ def passaggi(archivio, giorni):
 GG = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 D = lambda g: dt.date(int(g[:4]), int(g[4:6]), int(g[6:8]))
 
-def buchi(quante, giorni):
+def buchi(quante, giorni, soglia=.1, sempre=False):
     """I giorni, fra quelli preparati, in cui un orario ancora in corso e' quasi vuoto: meno di un decimo delle corse di un giorno dello stesso tipo.
     Succede in fondo agli orari pubblicati a pezzi: il file arriva fino a quel giorno ma dentro c'e' solo qualche corsa. Chi a una fermata non trova niente, li',
     non puo' dire «nessuna corsa prevista»: non si sa. Domeniche e festivi non si guardano, perche' poche corse o nessuna e' normale; nelle vacanze e' normale
-    anche zero (linee scolastiche). «quante» dice le corse di ogni giorno (AAAAMMGG), anche fuori dai giorni preparati."""
+    anche zero (linee scolastiche). «quante» dice le corse di ogni giorno (AAAAMMGG), anche fuori dai giorni preparati.
+    «sempre»: un servizio che c'e' tutti i giorni (metro, rete di Roma), dove un giorno senza corse e' sempre un buco."""
     out = []; tipo = lambda d: 'S' if proroga.classe(d) == 'S' else 'F' if proroga.classe(d) == 'F' else 'L'
     for g in giorni:
         d = D(g); n = quante.get(g, 0)
-        if tipo(d) == 'F' or (not n and proroga.periodo(d) == 'V'): continue
+        if sempre and not n: out.append(g); continue
+        if not sempre and (tipo(d) == 'F' or not n and proroga.periodo(d) == 'V'): continue
         v = [quante.get((d + dt.timedelta(k)).strftime('%Y%m%d'), 0) for k in range(-28, 29) if k and tipo(d + dt.timedelta(k)) == tipo(d)]; v = [x for x in v if x]
-        if len(v) >= 2 and statistics.median(v) >= 20 and n < statistics.median(v) * .1: out.append(g)
+        if len(v) >= 2 and (sempre or statistics.median(v) >= 20) and n < statistics.median(v) * soglia: out.append(g)
     return out
 
-def copertura(leggi, nomi, corse, giorni):
+def copertura(leggi, nomi, corse, giorni, **k_buchi):
     """Che giorni copre l'orario di ogni azienda di un archivio GTFS. «corse»: {azienda: {service_id: quante corse}}.
     Torna {azienda: (primo giorno, ultimo giorno, giorni incompleti)}; vuoti se l'azienda non ha giorni di servizio."""
     di = collections.defaultdict(list); a, b = D(giorni[0]) - dt.timedelta(28), D(giorni[-1]) + dt.timedelta(28)
@@ -75,7 +77,7 @@ def copertura(leggi, nomi, corse, giorni):
             if c['exception_type'] == '1': segna(c['service_id'], c['date'], c['date'])
             if x <= c['date'] <= y:
                 for k, n in di[c['service_id']]: conta[k][c['date']] += n if c['exception_type'] == '1' else -n
-    return {k: (pri.get(k, ''), ult.get(k, ''), buchi(conta[k], [g for g in giorni if pri[k] <= g <= ult[k]]) if k in pri else []) for k in corse}
+    return {k: (pri.get(k, ''), ult.get(k, ''), buchi(conta[k], [g for g in giorni if pri[k] <= g <= ult[k]], **k_buchi) if k in pri else []) for k in corse}
 
 def firma(luoghi):
     """Impronta dell'elenco dei luoghi; la stessa somma la rifa' l'app (www/stati.js). Le lettere si contano come in JavaScript (UTF-16)."""

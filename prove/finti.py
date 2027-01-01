@@ -3,13 +3,13 @@ import csv, io, json, os, subprocess, sys, zipfile
 QUI = os.path.dirname(os.path.abspath(__file__)); STRUMENTI = os.path.join(QUI, '..', 'strumenti'); sys.path.insert(0, STRUMENTI)
 CENTRI = json.load(open(os.path.join(STRUMENTI, 'centri.json'), encoding='utf8'))
 
-def gtfs(f, fermate, corse, servizi, ente='Ditta', tipo=3):
-    """fermate {codice: (nome, lat, lon)}; corse [(servizio, [(codice, 'hh:mm')...])] con in piu', se serve, l'azienda; servizi {servizio: [AAAAMMGG...]}."""
+def gtfs(f, fermate, corse, servizi, ente='Ditta', tipo=3, linee=None):
+    """fermate {codice: (nome, lat, lon)}; corse [(servizio, [(codice, 'hh:mm')...])] con in piu', se serve, l'azienda (o la linea, se «linee» dice {nome: tipo}); servizi {servizio: [AAAAMMGG...]}."""
     enti = sorted({c[2] if len(c) > 2 else ente for c in corse} | ({ente} if not corse else set()))
     def testo(h, righe): b = io.StringIO(); w = csv.writer(b); w.writerow(h); w.writerows(righe); return b.getvalue()
     with zipfile.ZipFile(f, 'w') as z:
         z.writestr('agency.txt', testo(['agency_id', 'agency_name'], [(f'a{i}', e) for i, e in enumerate(enti)]))
-        z.writestr('routes.txt', testo(['route_id', 'agency_id', 'route_short_name', 'route_long_name', 'route_type'], [(f'r{i}', f'a{i}', f'L{i}', f'Linea {i}', tipo) for i in range(len(enti))]))
+        z.writestr('routes.txt', testo(['route_id', 'agency_id', 'route_short_name', 'route_long_name', 'route_type'], [(f'r{i}', f'a{i}', e if linee and e in linee else f'L{i}', f'Linea {i}', (linee or {}).get(e, tipo)) for i, e in enumerate(enti)]))
         z.writestr('trips.txt', testo(['route_id', 'service_id', 'trip_id', 'trip_headsign'], [(f'r{enti.index(c[2] if len(c) > 2 else ente)}', c[0], f't{i}', 'Arrivo') for i, c in enumerate(corse)]))
         z.writestr('stops.txt', testo(['stop_id', 'stop_name', 'stop_lat', 'stop_lon'], [(k, *v) for k, v in fermate.items()]))
         z.writestr('stop_times.txt', testo(['trip_id', 'arrival_time', 'departure_time', 'stop_id', 'stop_sequence'], [(f't{i}', o + ':00', o + ':00', q, n) for i, c in enumerate(corse) for n, (q, o) in enumerate(c[1])]))
@@ -39,3 +39,14 @@ def cartella(D, senza=(), roma_senza=(), cotral=FERIALI, cotral_manca=False):
     semplice(f'{D}/roma.zip', di('R:'), TUTTI, 'Atac')
     semplice(f'{D}/it_trenitalia.zip', {**di('T:'), 'z9': ('ORTE', 42.45, 12.38)}, TUTTI, 'Trenitalia', 2)
     if not cotral_manca: semplice(f'{D}/it_Lazio-Cotral.zip', {**di('C:'), 'c2': ('ARICCIA | Via Uccelliera', 41.72, 12.68)}, cotral, 'Cotral')
+
+METRO = json.load(open(os.path.join(STRUMENTI, 'metro_roma.json'), encoding='utf8'))['fermate']
+def roma(f, bus=TUTTI, metro=None, corse_metro=4, poche=()):
+    """Il file di Roma: autobus nei giorni «bus» e quattro linee di metro nei giorni «metro» (None: il file non ha proprio la metro). Nei giorni «poche» la metro ha una corsa su otto."""
+    st = {c['codice'][2:]: (c['fermata'], c['lat'], c['lon']) for c in CENTRI if c['codice'].startswith('R:')}; corse = [('b', [(q, f'08:{i:02d}') for i, q in enumerate(st)], 'Atac')]; serv = dict(b=bus); linee = {}
+    if metro is not None:
+        serv.update(m=[g for g in metro if g not in poche], p=list(poche))
+        for l in ('A', 'B', 'B1', 'C'):
+            q = [x for x in METRO if l in x[4]]; st.update({x[0]: (x[1], x[2], x[3]) for x in q}); linee['ME' + l] = 1
+            corse += [(k, [(x[0], f'{9 + h}:{i % 60:02d}') for i, x in enumerate(q[:50])], 'ME' + l) for k, n in (('m', 8), ('p', 1)) for h in range(n)]
+    gtfs(f, st, corse, serv, 'Atac', 3, linee)

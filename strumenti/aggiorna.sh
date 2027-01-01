@@ -68,5 +68,7 @@ rm -rf www/dati; mkdir www/dati; cp "$D"/out/* www/dati/; cp "$D/luoghi.json" ww
 python3 strumenti/fermate.py www
 # «mancano»: le zone saltate stanotte. Finche' ce ne sono il secondo giro della notte non si salta (orari.yml) e l'app sa che li' ha solo treni e linee nazionali
 MANCANO=$(python3 -c 'import json,os,sys; f=sys.argv[1]; print(json.dumps(sorted(set(open(f).read().split())) if os.path.exists(f) else []))' "$D/zone-saltate.txt")
-printf '{"giorno":"%s","ora":"%s","mancano":%s}' "$(TZ=Europe/Rome date +%F)" "$(TZ=Europe/Rome date +%H:%M)" "$MANCANO" > www/dati/aggiornato.json
+# «degradato»: oggi la metro di Roma non ha orari validi. Anche in questo caso il secondo giro della notte riprova (orari.yml)
+DEGRADATO=$(python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(json.dumps(["metro"] if any(sys.argv[2] in v["giorni"] for v in m.values()) else []))' "$D/unito.zip.metro.json" "$DAL")
+printf '{"giorno":"%s","ora":"%s","mancano":%s,"degradato":%s}' "$(TZ=Europe/Rome date +%F)" "$(TZ=Europe/Rome date +%H:%M)" "$MANCANO" "$DEGRADATO" > www/dati/aggiornato.json
 echo "Orari pronti dal $DAL per $N giorni"

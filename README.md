@@ -76,7 +76,20 @@ Per ogni fermata e per ogni giorno l'app dice una di tre cose, sempre a parole e
 - Un giorno per cui l'app non ha preparato gli orari si può scegliere: l'app dice che non sono garantiti e non mostra nessun percorso.
 - Le corse tenute con l'ultimo orario noto (`proroga.py`) restano visibili, ma il percorso porta scritto «Orari non garantiti»: non passano mai per confermate.
 - Un orario «quasi vuoto» ha, in un giorno feriale o di sabato, meno di un decimo delle corse di un giorno dello stesso tipo: capita in fondo ai file pubblicati a pezzi (`buchi` in `strumenti/fermate.py`). Domeniche e festivi non contano, e nelle vacanze nemmeno lo zero.
-- I dati stanno in `www/dati/calendari.json` e `www/dati/ZONA-calendari.json`, scritti da `strumenti/fermate.py`: per ogni riga del file dei luoghi la fonte, i giorni che copre e quelli in cui passa almeno una corsa. I due file portano un'impronta: se vengono da notti diverse l'app non mostra gli stati, invece di mostrare quelli di un'altra fermata. Le regole sono in `www/stati.js`.
+- I dati stanno in `www/dati/calendari.json` e `www/dati/ZONA-calendari.json`, scritti da `strumenti/fermate.py`: per ogni riga del file dei luoghi la fonte, i giorni che copre e quelli in cui passa almeno una corsa. I due file portano un'impronta. Se il calendario manca o viene da un'altra notte (succede con una zona rimasta con la copia di prima) le fermate restano tutte, in ricerca, sulla mappa e in «Vicino», con «Orari non garantiti»: la fonte si scrive se si conosce, la data no. Nessuna fermata prende lo stato di un'altra vicina.
+- Se manca `stato.json`, che dice quali orari sono finiti, nessuna corsa è data per prevista e l'app scrive che non riesce a controllare.
+- Le regole sono in `www/stati.js`.
+
+### Quando manca la metro di Roma
+
+Decisione di Alessandro del 1° gennaio 2027: se nel file di Roma mancano gli orari della metro, il resto si pubblica lo stesso (`strumenti/metro.py`).
+
+- Si guarda linea per linea e giorno per giorno. Un giorno vale se la linea ha almeno un quarto delle corse di un giorno dello stesso tipo; altrimenti quel giorno la linea non ha corse nell'app, nemmeno le poche rimaste nel file.
+- Le stazioni restano nella ricerca, sulla mappa e in «Vicino» con «Orari non garantiti», la fonte e la data. Se la linea sparisce dal file, nomi e posizioni vengono dall'ultima copia verificata (`lavoro/stato/metro.json` o `strumenti/metro_roma.json`). Si chiamano «Termini, metro A», per non confonderle con le fermate dei bus.
+- L'app avvisa nei percorsi e nell'elenco delle linee che la metro quel giorno non c'è.
+- Lo stato «degradato» è in `stato.json`, nel riepilogo della notte e in `aggiornato.json`: finché oggi manca la metro il secondo giro della notte riprova.
+- Il ritorno è automatico: appena il file ha di nuovo orari validi la linea torna come prima.
+- Gli altri controlli non cambiano. Se nel file di Roma mancano autobus e tram di oggi, l'aggiornamento si ferma e resta online la versione di prima.
 
 ### I centri principali
 

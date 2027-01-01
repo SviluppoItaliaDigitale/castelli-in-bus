@@ -9,6 +9,7 @@
 - avvisi: cose che gli script non sanno ancora trattare (corse a frequenza, coincidenze vietate) e fonti nostre sparite dall'elenco di Transitous;
   saltate: le zone che stanotte non sono riuscite;
 - centri_tenuti: i centri principali rimasti con l'ultima posizione verificata, perche' la loro fermata stanotte non e' in nessun orario (fermate.py);
+- degradato: le linee della metro di Roma senza orari validi, con i giorni, l'ultimo giorno nel file e quando il file e' arrivato (metro.py);
 - in_verifica: le fonti fermate dal guardiano (guardia.py) perche' il file nuovo e' cambiato troppo o non e' valido.
 Scrive anche fonti.json, l'elenco pubblico delle fonti degli orari locali con le condizioni d'uso dichiarate da chi le pubblica,
 e il riassunto nella pagina del lavoro su GitHub. Uso: stato.py cartella_di_lavoro uscita.json"""
@@ -30,6 +31,8 @@ tenute = leggi(f'{D}/tenute.json', {}); A = leggi(f'{D}/fonti-auto.json', {}); N
 verifica = leggi(f'{D}/in-verifica.json', {}); tenute = {k: v for k, v in tenute.items() if k not in verifica}
 # centri principali la cui fermata stanotte non c'era in nessun orario: vale l'ultima posizione verificata (fermate.py)
 centri = leggi(f'{D}/centri-tenuti.json', {})
+# linee della metro di Roma senza orari validi: il resto si pubblica lo stesso e lo stato e' «degradato» (metro.py)
+metro = leggi(f'{D}/unito.zip.metro.json', {}); degradato = dict(metro=dict(linee=metro)) if metro else {}
 avvisi = sorted({a for f in glob.glob(f'{D}/*.zip.avvisi.json') for a in leggi(f, [])})
 # fonti nostre che Transitous non elenca piu' (catalogo.py): il suo archivio non si aggiorna piu', va trovato un altro indirizzo
 avvisi += [f'Transitous non elenca più la fonte {x}: resta l\'ultima copia, serve un altro indirizzo (fonti.json, «indirizzi»)' for x in A.get('sparite') or []]
@@ -38,7 +41,7 @@ def elenco(f):
     except Exception: return []
 saltate = elenco(f'{D}/zone-saltate.txt'); zone_tenute = elenco(f'{D}/zone-tenute.txt')
 os.environ.setdefault('TZ', 'Europe/Rome'); time.tzset(); oggi = time.strftime('%Y-%m-%d')
-S = dict(giorno=oggi, scaduti=scaduti, futuri=futuri, tenute=tenute, nuove=A.get('nuove') or [], da_valutare=A.get('da_valutare') or [], avvisi=avvisi, saltate=saltate, zone_tenute=zone_tenute, in_verifica=verifica, centri_tenuti=centri)
+S = dict(giorno=oggi, scaduti=scaduti, futuri=futuri, tenute=tenute, nuove=A.get('nuove') or [], da_valutare=A.get('da_valutare') or [], avvisi=avvisi, saltate=saltate, zone_tenute=zone_tenute, in_verifica=verifica, centri_tenuti=centri, degradato=degradato)
 json.dump(S, open(U + '.tmp', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':')); os.replace(U + '.tmp', U)
 # elenco pubblico delle fonti degli orari locali: nome, da dove arriva, condizioni d'uso dichiarate. Niente permessi inventati: dove non sono dichiarate lo si dice
 try:
@@ -77,6 +80,7 @@ try:
 except Exception as e: print('elenco delle fonti non scritto:', str(e)[:200])
 it = lambda g: f'{g[8:10]}/{g[5:7]}/{g[:4]}'; righe = ['## Orari: come è andata stanotte', '']
 if saltate: righe.append(f'- **ZONE NON PREPARATE STANOTTE**: {", ".join(saltate)}. ' + (f'Resta la copia pubblicata la notte prima per: {", ".join(zone_tenute)}. ' if zone_tenute else '') + (f'Senza copia (lì l\'app ha solo treni e linee nazionali): {", ".join(z for z in saltate if z not in zone_tenute)}. ' if set(saltate) - set(zone_tenute) else '') + 'Il secondo giro della notte riprova.')
+if metro: righe.append(f'- **STATO DEGRADATO, METRO DI ROMA**: orari non validi per ' + '; '.join(f'linea {l}: {len(v["giorni"])} giorni dal {it(v["giorni"][0])} (ultimo giorno nel file: {it(v["al"]) if v["al"] else "nessuno"}, file del {it(v["letto"])})' for l, v in sorted(metro.items())) + '. Il resto è pubblicato; le stazioni restano con «Orari non garantiti» e senza corse. Torna tutto da solo quando Roma pubblica gli orari.')
 if avvisi: righe += ['- **Da guardare**: ' + '; '.join(avvisi[:20])]
 if verifica: righe += [f'- **Fonti in verifica (fermate dal guardiano, resta la copia buona)**: {len(verifica)}'] + [f'  - {k}: {v[1]}, dal {v[0]}, notte {v[2]}' for k, v in sorted(verifica.items())]
 if centri: righe.append(f'- **Centri principali con l\'ultima posizione verificata** (la loro fermata stanotte non è in nessun orario): {len(centri)}: ' + ', '.join(f'{n} ({c["ente"]}, {c["codice"]}, verificata il {it(c["verificata"])})' for n, c in sorted(centri.items())))

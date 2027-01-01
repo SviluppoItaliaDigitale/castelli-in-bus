@@ -1,8 +1,8 @@
 """Prove del catalogo delle fermate: python3 -m unittest discover -s prove
 Girano gli script veri (prepara_gtfs.py, luoghi.py, zone.py) su dati finti piccoli, senza rete."""
-import json, os, shutil, sys, tempfile, unittest
+import csv, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from finti import CENTRI, FERIALI, STRUMENTI, TUTTI, cartella, gtfs, lancia
+from finti import CENTRI, FERIALI, METRO, STRUMENTI, TUTTI, cartella, gtfs, lancia, roma
 import fermate, proroga, stato_js
 
 class Base(unittest.TestCase):
@@ -96,5 +96,37 @@ class Zone(Base):
         lancia(f'{STRUMENTI}/prepara_gtfs.py', D, f'{D}/roma.zip', f'{D}/zona-{Z}.zip', '20270101', '20270104', Z); os.makedirs(f'{D}/zone/dati'); lancia(f'{STRUMENTI}/zone.py', D, f'{D}/zone')
         l = json.load(open(f'{D}/zone/luoghi-{Z}.json')); c = json.load(open(f'{D}/zone/dati/{Z}-calendari.json')); s = lambda n, g: self.stato(n, g, l, c)
         self.assertEqual([s('Scuola', '2027-01-01'), s('Scuola', '2027-01-04'), s('Piazza Due', '2027-01-01'), s('Mai servita', '2027-01-04')], [['nessuna'], ['previsto'], ['previsto'], ['nessuna']])
+
+class Metro(Base):
+    """Manca la metro nel file di Roma: il resto si pubblica, le stazioni restano «non garantite», e tutto torna da solo."""
+    def utili(self, oggi): return subprocess.run([sys.executable, f'{STRUMENTI}/giorni_utili.py', self.D, '4'], capture_output=True, text=True, env={**os.environ, 'PROVA_OGGI': oggi})
+    def stazioni(self, giorno):
+        v = stato_js.stati(self.l, self.c, giorno); return [s for x, s in zip(self.l, v) if re.search(r', metro (A|B|B1|C)$', x[0]) and x[1] == 'Roma']
+    def corse_metro(self):
+        z = zipfile.ZipFile(f'{self.D}/unito.zip'); L = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8')); linee = {r['route_id'] for r in L('routes.txt') if r['route_type'] == '1'}
+        s = {}; [s.setdefault(c['service_id'], set()).add(c['date']) for c in L('calendar_dates.txt') if c['exception_type'] == '1']; return sorted({d for t in L('trips.txt') if t['route_id'] in linee for d in s.get(t['service_id'], ())})
+    def degradato(self):
+        lancia(f'{STRUMENTI}/stato.py', self.D, f'{self.D}/stato.json'); return (json.load(open(f'{self.D}/stato.json'))['degradato'].get('metro') or {}).get('linee', {})
+    def controlla_senza(self, giorno):
+        self.assertGreater(len(self.stazioni(giorno)), 70); self.assertEqual(set(self.stazioni(giorno)), {'ignoto'})
+        self.assertEqual(self.stato('Anagnina (metro)', giorno), ['previsto'])      # la fermata dei bus con lo stesso nome non c'entra
+        self.assertEqual(self.stato('Stazione Orte', giorno), ['previsto']); self.assertEqual(set(self.degradato()), {'A', 'B', 'B1', 'C'})
+    def test_metro_assente(self):
+        cartella(self.D); roma(f'{self.D}/roma.zip'); r = self.utili('2027-01-04'); self.assertEqual(r.stdout.split(), ['2027-01-04', '4', '20270104', '20270107']); self.assertIn('ATTENZIONE, metro A', r.stderr)
+        self.prepara('20270104', '20270107'); self.assertEqual(self.corse_metro(), []); self.controlla_senza('2027-01-04'); self.assertEqual(len({x[0] for x in METRO}), 154)
+    def test_metro_scaduta_poi_ritorna(self):
+        cartella(self.D); roma(f'{self.D}/roma.zip', metro=[g for g in TUTTI if g <= '20270101']); self.assertEqual(self.utili('2027-01-04').returncode, 0)
+        self.prepara('20270104', '20270107'); self.assertEqual(self.corse_metro(), []); self.controlla_senza('2027-01-04'); self.assertEqual(self.degradato()['A']['al'], '2027-01-01')
+        f = next(f for f in self.c['fonti'] if f[0] == 'Roma Mobilità, metro A'); self.assertEqual(f[2], '2027-01-01'); self.assertRegex(f[3], r'^\d{4}')
+        roma(f'{self.D}/roma.zip', metro=TUTTI); self.prepara('20270104', '20270107')
+        self.assertEqual(self.corse_metro(), ['20270104', '20270105', '20270106', '20270107']); self.assertEqual(set(self.stazioni('2027-01-04')), {'previsto'}); self.assertEqual(self.degradato(), {})
+    def test_metro_con_poche_corse(self):
+        """Le poche corse rimaste in un giorno incompleto non si mostrano come se fossero l'orario."""
+        cartella(self.D); roma(f'{self.D}/roma.zip', metro=TUTTI, poche=['20270105']); self.prepara('20270104', '20270105'); self.assertEqual(self.corse_metro(), ['20270104'])
+        self.assertEqual(set(self.stazioni('2027-01-04')), {'previsto'}); self.assertEqual(set(self.stazioni('2027-01-05')), {'ignoto'}); self.assertEqual(self.degradato()['C']['giorni'], ['2027-01-05'])
+    def test_guasto_generale_blocca(self):
+        """Senza autobus e tram di oggi il file di Roma e' guasto: l'aggiornamento si ferma, anche se la metro c'e'."""
+        roma(f'{self.D}/roma.zip', bus=[g for g in TUTTI if g < '20270104'], metro=TUTTI); r = self.utili('2027-01-04'); self.assertNotEqual(r.returncode, 0); self.assertEqual(r.stdout, ''); self.assertIn('mi fermo', r.stderr)
+        r = subprocess.run(['bash', '-c', f'set -euo pipefail; read -r DAL N P U < <(PROVA_OGGI=2027-01-04 python3 "{STRUMENTI}/giorni_utili.py" "{self.D}" 8); echo avanti'], capture_output=True, text=True); self.assertNotEqual(r.returncode, 0); self.assertNotIn('avanti', r.stdout)
 
 if __name__ == '__main__': unittest.main()

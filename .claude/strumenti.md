@@ -23,7 +23,9 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | `calendario_campania.json` | Calendario scolastico della Campania, feste e riduzioni serali di AIR: da aggiornare a mano |
 | `tracciati.py` | Prepara i tracciati delle linee per la cartina dai file delle aziende, alleggeriti e divisi in otto file per zona |
 | `fonti.json` | Elenco delle fonti degli orari locali, zona per zona: da dove si scaricano, in che ordine si leggono, come si chiamano nell'app. La voce «indirizzi» elenca le fonti prese da chi le pubblica invece che da Transitous (Tper, GrandaBus, autobus della Regione Piemonte) |
-| `giorni_utili.py` | Dice da quale giorno e per quanti giorni gli orari sono completi |
+| `giorni_utili.py` | Dice da quale giorno e per quanti giorni gli orari di Roma (autobus e tram) sono validi; se mancano oggi ferma l'aggiornamento |
+| `metro.py` | La metro di Roma senza orari validi: toglie le corse di quei giorni, tiene le stazioni con gli orari «non garantiti» e segna lo stato «degradato» |
+| `metro_roma.json` | Le 154 banchine della metro di Roma: nome, posizione, linee e giorno in cui sono state verificate |
 | `prepara_gtfs.py` | Unisce gli orari in un archivio solo: il Lazio, oppure una delle dieci zone d'Italia; toglie le corse che due fonti pubblicano uguali; raccoglie i tracciati delle linee; scrive a parte (`.ferme.json`) le fermate pubblicate dalle aziende ma senza corse nei giorni preparati, perché restino cercabili |
 | `genera_orari.mjs` | Trasforma l'archivio nei file compatti che l'app legge (usa minotor) |
 | `posti.py` | Rilegge scuole, luoghi pubblici, frazioni e città da OpenStreetMap e Overture Maps; scrive per l'app `www/frazioni.json`, con le frazioni e i quartieri del resto d'Italia |

@@ -288,17 +288,50 @@ if os.path.exists(dove + '/laziomar.json'):
 print('Laziomar', nl, 'corse')
 z = zipfile.ZipFile(roma); leggi = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig'))
 ag = {a['agency_id']: a['agency_name'] for a in leggi('agency.txt')}
-if not zona:
-    quante = collections.Counter(t['service_id'] for t in leggi('trips.txt')); x, y, b = catalogo.copertura(leggi, z.namelist(), {'': quante}, giorni)['']; calendario('R:', 'Roma Mobilità', x, y, catalogo.arrivata(roma), b)
 serv = set()
 for c in leggi('calendar_dates.txt'):
     if c['date'] in S: cal.append(('R' + c['service_id'], c['date'], c['exception_type'])); serv.add(c['service_id'])
 for r in leggi('routes.txt'): routes['R:' + r['route_id']] = ('ROMA', f"{ag.get(r['agency_id'],'Roma')}|{r['route_short_name']}|", r['route_long_name'], r['route_type'])
 ok = set(); uso = collections.defaultdict(collections.Counter)
+# la metro: una linea senza orari validi in un giorno, quel giorno non ha corse (nemmeno le poche rimaste nel file), e le sue stazioni restano nel catalogo (metro.py)
+import metro; LINEA = {r['route_id']: metro.linea(r) for r in leggi('routes.txt')}; MM, corsa_m, letto = {}, {}, ''
+if not zona:
+    letto = catalogo.arrivata(roma); QC = metro.corse(leggi); MM = metro.mancanti(leggi, z.namelist(), giorni, QC)
+    x, y, b = catalogo.copertura(leggi, z.namelist(), {'': QC['']}, giorni)['']; calendario('R:', 'Roma Mobilità', x, y, letto, b)
+date_s = collections.defaultdict(set)
+for c in leggi('calendar_dates.txt'):
+    if c['date'] in S: (date_s[c['service_id']].add if c['exception_type'] == '1' else date_s[c['service_id']].discard)(c['date'])
+fatti = set()
 for t in leggi('trips.txt'):
-    if t['service_id'] in serv: trips.append(('R:' + t['route_id'], 'R' + t['service_id'], 'R' + t['trip_id'])); ok.add(t['trip_id']); uso[routes['R:' + t['route_id']][1]][t.get('shape_id') or ''] += 1
+    l = LINEA.get(t['route_id'], ''); sid = 'R' + t['service_id']
+    if l: corsa_m[t['trip_id']] = l
+    if t['service_id'] not in serv: continue
+    via = date_s[t['service_id']] & set(MM[l]['giorni']) if l in MM else set()
+    if via:
+        resta = date_s[t['service_id']] - via
+        if not resta: continue
+        sid += '~' + l
+        if sid not in fatti: fatti.add(sid); cal += [(sid, d, 1) for d in sorted(resta)]
+    trips.append(('R:' + t['route_id'], sid, 'R' + t['trip_id'])); ok.add(t['trip_id']); uso[routes['R:' + t['route_id']][1]][t.get('shape_id') or ''] += 1
 print('Roma', TRC.da_gtfs(z, uso), 'tracciati')
 for s in leggi('stops.txt'): stops['R:' + s['stop_id']] = (s['stop_name'].strip(), s['stop_lat'], s['stop_lon'])
+if not zona:
+    viste_m = {l: {} for l in MM}
+    if corsa_m:
+        rr = csv.reader(io.TextIOWrapper(z.open('stop_times.txt'), 'utf-8-sig')); hh = [c.strip() for c in next(rr)]; i, j = hh.index('trip_id'), hh.index('stop_id')
+        for t in rr:
+            l = corsa_m.get(t[i])
+            if l and t[j] not in viste_m[l] and 'R:' + t[j] in stops: n, la, lo = stops['R:' + t[j]]; viste_m[l][t[j]] = [n, float(la), float(lo)]
+    KM = metro.catalogo(os.path.join(udr, 'stato', 'metro.json'), viste_m, letto); linee_di = collections.defaultdict(set)
+    for l, v in KM.items():
+        m = MM.get(l) or dict(dal='', al='', giorni=giorni); calendario(f'R:m{l}', f'Roma Mobilità, metro {l}', m['dal'], m['al'], letto if viste_m.get(l) else v['verificata'], [g for g in m['giorni'] if m['dal'] and m['dal'] <= g <= m['al']])
+        for i in v['fermate']: linee_di[i].add(l)
+    for i, ll in linee_di.items():
+        n, la, lo = next(KM[l]['fermate'][i] for l in sorted(ll)); q = stops.get('R:' + i); la, lo = (q[1], q[2]) if q else (la, lo)
+        stops['R:' + i] = (metro.nome(minusc(n) if n == n.upper() else n, ll), la, lo); CITATE.add('R:' + i); FONTI_DI['R:' + i] = {f'R:m{l}' for l in ll}
+    senza = {l: dict(giorni=[metro.iso(g) for g in v['giorni']], al=metro.iso(v['al']), letto=CALENDARI[f'R:m{l}']['letto']) for l, v in MM.items() if v['giorni'] and f'R:m{l}' in CALENDARI}
+    for l, v in senza.items(): print(f'metro {l}: orari non validi per {len(v["giorni"])} giorni, le stazioni restano con gli orari non garantiti')
+    catalogo.scrivi(out + '.metro.json', senza)
 # restano solo le fermate dove passa almeno una corsa nei giorni preparati: una fonte letta ma lasciata da parte (azienda gia' presa da un'altra fonte,
 # orario finito e sostituito) non deve lasciare fermate «morte», da cui l'app proverebbe a partire senza trovare nulla
 usate = {t[3] for t in times}; prima = len(stops); tutte = stops; stops = {k: v for k, v in stops.items() if k in usate or k[0] == 'R'}
