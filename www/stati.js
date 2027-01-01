@@ -33,7 +33,7 @@ const STATI = (() => {
     v = v.filter(Boolean); if (!v.length) return null;
     if (v.some(x => x.s === 'previsto')) return { s: 'previsto', fonti: [] };
     const fonti = [...new Map(v.flatMap(x => x.fonti).map(f => [f[0], f])).values()];
-    return fonti.length ? { s: 'ignoto', fonti } : { s: 'nessuna', fonti: [] };
+    return v.some(x => x.s === 'ignoto') ? { s: 'ignoto', fonti } : { s: 'nessuna', fonti: [] };   // conta lo stato, non le fonti: possono non essere note
   }
   /* I quadratini (circa mezzo chilometro) che coprono tutto il cerchio di m metri attorno a un punto: quanti guardarne dipende dal raggio */
   function quadri(la, lo, m) {
@@ -41,5 +41,9 @@ const STATI = (() => {
     for (let i = -a; i <= a; i++) for (let j = -b; j <= b; j++) v.push((y + i) + ',' + (x + j));
     return v;
   }
-  return { firma, apri, stato, insieme, quadri };
+  /* Una stazione e' il doppione di una di quelle vicine solo se ha lo stesso nome, tolta la parola «stazione» davanti (nomi gia' in minuscolo e senza accenti) */
+  const senzaStaz = n => n.replace(/^stazione (di )?/, ''), doppia = (n, vicine) => !!n && vicine.some(x => senzaStaz(x) === senzaStaz(n));
+  /* Le sigle in fondo ai nomi di Roma, scritte per esteso come nel file dei luoghi (bello, in luoghi.py) */
+  const estesa = n => n.replace(/\s*\((H|FS|M[A-C])[^)]*\)$/, (m, a) => a === 'H' ? (/\(H\)$/.test(m) ? ', ospedale' : m) : a === 'FS' ? ' (FS)' : ' (metro)');
+  return { firma, apri, stato, insieme, quadri, doppia, estesa };
 })();

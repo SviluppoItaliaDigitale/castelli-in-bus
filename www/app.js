@@ -458,7 +458,7 @@ const tipoE = (ente, tipo, udr) => udr === 'z' ? '' : ente === 'Trenitalia' || e
 // la voce del catalogo che corrisponde a una fermata: stesso nome (le due paline della stessa fermata sono una voce sola) o stesso punto, e stessa azienda quando la si sa.
 // Se non e' sicuro quale sia non se ne prende nessuna: lo stato di un'altra fermata vicina sarebbe sbagliato
 function voceDi(n, la, lo, tipo) {
-  const v = attorno(la, lo, 450).filter(x => !tipo || x[1][1] === tipo), k = norm(testo(n)), pari = v.filter(x => x[1].n === k), qui = v.filter(x => x[0] < 5);
+  const v = attorno(la, lo, 450).filter(x => !tipo || x[1][1] === tipo), k = norm(testo(n)), k2 = norm(testo(STATI.estesa(n))), pari = v.filter(x => x[1].n === k || x[1].n === k2), qui = v.filter(x => x[0] < 5);
   if (pari.length) return pari[0][0] < 5 || new Set(pari.map(x => x[1][1])).size === 1 ? pari[0][1] : null;
   return qui.length === 1 ? qui[0][1] : null;
 }
@@ -987,8 +987,9 @@ async function cartina(n, zona, t, x, orari, mie, stato) {
   function componi() {
     if (!dati || dati.finto) return; giornoM = eGiorno($('g').value) ? $('g').value : giornoVero(); const visti = new Set(), st = l => statoVoce(l, giornoM) || { s: 'ignoto', fonti: [] };
     dati.punti = rete.map(p => { const l = voceDi(p[0], p[1], p[2], tipoE(p[4], p[3])); if (l) visti.add(l); return { n: p[0], lat: p[1], lon: p[2], x: mx(p[2]), y: my(p[1]), t: p[3], c: p[3] < 3 ? '#131c2b' : (COL[p[4]] || COL.altro).split(';')[0], q: st(l), l }; });
-    // la stessa stazione pubblicata anche da Italo con un nome un po' diverso si disegna una volta sola, con la voce del catalogo
-    dati.punti = dati.punti.filter(p => p.l || p.t !== 2 || !attorno(p.lat, p.lon, 450).some(x => x[1][1] === 'Treno'));
+    // la stessa stazione pubblicata anche da Italo («Roma Termini» e «Stazione Roma Termini») si disegna una volta sola, con la voce del catalogo. Solo se il nome
+    // e' proprio lo stesso: una stazione vicina con un altro nome puo' essere un'altra, e resta sulla mappa con gli orari non garantiti
+    dati.punti = dati.punti.filter(p => p.l || p.t !== 2 || !STATI.doppia(norm(testo(p.n)), attorno(p.lat, p.lon, 450).filter(x => x[1][1] === 'Treno').map(x => x[1].n)));
     for (const l of luoghi) if (l.fe && !visti.has(l)) { const t = l.f ? 2 : l[1] === 'Roma' && /, metro [A-Z/\d]+$/.test(l[0]) ? 1 : TIPI_E[l[1]] ?? 3; dati.punti.push({ n: l[0], lat: l[2], lon: l[3], x: mx(l[3]), y: my(l[2]), t, c: t < 3 ? '#131c2b' : coloreE(l[1]), q: st(l), l, k: 1 }); }
     $('m-leg').innerHTML = `<b>${esc(giornoL(giornoM))}</b>` + [['previsto', 'Corse previste'], ['nessuna', 'Nessuna corsa prevista'], ['ignoto', 'Orari non garantiti']].map(([s, t]) => `<span><i class="lg lg-${s}"></i>${esc(L(t))}</span>`).join('');
   }

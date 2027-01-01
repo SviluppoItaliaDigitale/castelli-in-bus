@@ -19,6 +19,14 @@ test('piu\' fermate insieme', () => {
   const p = { s: 'previsto', fonti: [] }, n = { s: 'nessuna', fonti: [] }, i = { s: 'ignoto', fonti: [['X', '', '', '']] };
   assert.equal(S.insieme([n, i, p]).s, 'previsto'); assert.equal(S.insieme([n, i]).s, 'ignoto'); assert.equal(S.insieme([n, null]).s, 'nessuna'); assert.equal(S.insieme([null]), null);
 });
+test('piu\' fermate insieme: «non si sa» vale anche quando la fonte non e\' nota', () => {
+  const p = { s: 'previsto', fonti: [] }, n = { s: 'nessuna', fonti: [] }, i = { s: 'ignoto', fonti: [] }, c = { s: 'ignoto', fonti: [['Cotral', '', '', '']] }, s = (...v) => S.insieme(v).s;
+  assert.equal(s(i), 'ignoto'); assert.equal(s(n, i), 'ignoto'); assert.equal(s(i, n, null), 'ignoto'); assert.equal(s(n, n), 'nessuna'); assert.equal(s(p, i), 'previsto'); assert.equal(s(i, p, n), 'previsto');
+  assert.equal(S.insieme([i, c, n]).fonti.length, 1); assert.equal(S.insieme([i]).fonti.length, 0);
+});
+test('sulla mappa si toglie solo una stazione con lo stesso nome', () => {
+  assert.ok(S.doppia('roma termini', ['stazione roma termini'])); assert.ok(!S.doppia('reggio emilia av', ['stazione reggio emilia'])); assert.ok(!S.doppia('roma tiburtina', ['stazione roma termini', 'stazione tibur'])); assert.ok(!S.doppia('', ['stazione '])); assert.ok(!S.doppia('orte', []));
+});
 test('un calendario che non corrisponde o e\' fatto male si rifiuta', () => {
   assert.ok(S.apri(cal(), L));
   for (const x of [{ firma: 1 }, { n: 4 }, { voci: [0, 4] }, { voci: [9, 5] }, { voci: [0, 1.5, 0, 3.5] }, { tipi: [[7, 1], [0, 0], [1, 3], [0, 0]] }, { giorni: ['<b>'] }, { fonti: [['a', 1, 2, 3]] }, { giorni: null }]) assert.equal(S.apri(cal(x), L), null, JSON.stringify(x));
@@ -30,6 +38,9 @@ test('le fermate entro un raggio si trovano tutte, anche a due quadratini di dis
     assert.ok(S.quadri(y, x, m).includes(q), [la, m, g, s].join());
   }
   assert.ok(S.quadri(41.80249, 12.6, 1000 / 1.3).includes(S.quadri(41.808, 12.6, 0)[0]));
+});
+test('le sigle di Roma si scrivono come nel file dei luoghi', () => {
+  for (const [a, b] of [['POLICLINICO (H)', 'POLICLINICO, ospedale'], ['STAZ.NE MONTE MARIO (FS-FL3)', 'STAZ.NE MONTE MARIO (FS)'], ['CIPRO (MA)', 'CIPRO (metro)'], ['VIA ROMA (HOTEL)', 'VIA ROMA (HOTEL)'], ['PIAZZA VENEZIA', 'PIAZZA VENEZIA']]) assert.equal(S.estesa(a), b);
 });
 test('i testi degli stati ci sono in tutte le lingue, con gli stessi spazi da riempire', () => {
   const { CHIAVI, TESTI } = vm.runInNewContext(fs.readFileSync(new URL('lingue.js', W), 'utf8') + ';({CHIAVI, TESTI})', { navigator: { languages: ['it'] }, localStorage: { getItem: () => null }, document: { documentElement: {} } });
