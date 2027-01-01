@@ -63,7 +63,9 @@ python3 -c 'import json,sys; v=json.load(open(sys.argv[1], encoding="utf8")); as
 cp "$D/out/f-$DAL.bin" "$D/out/fermate.bin"; rm "$D"/out/f-*.bin
 # tracciati delle linee per la cartina (se mancano l'app unisce le fermate)
 for F in "$D/unito.zip.tracciati"-*.json; do [ -e "$F" ] && cp "$F" "$D/out/tracciati-${F##*-}" || true; done
-rm -rf www/dati; mkdir www/dati; cp "$D"/out/* www/dati/; cp "$D/luoghi.json" www/luoghi.json; cp "$D"/zone/dati/* www/dati/; rm -f www/luoghi-??.json; cp "$D"/zone/luoghi-*.json www/ 2>/dev/null || true
+rm -rf www/dati; mkdir www/dati; cp "$D"/out/* www/dati/; cp "$D/luoghi.json" www/luoghi.json; cp "$D/calendari.json" www/dati/calendari.json; cp "$D"/zone/dati/* www/dati/; rm -f www/luoghi-??.json; cp "$D"/zone/luoghi-*.json www/ 2>/dev/null || true
+# elenco dei luoghi e calendario delle fermate devono andare d'accordo, voce per voce: altrimenti l'app direbbe lo stato di un'altra fermata
+python3 strumenti/fermate.py www
 # «mancano»: le zone saltate stanotte. Finche' ce ne sono il secondo giro della notte non si salta (orari.yml) e l'app sa che li' ha solo treni e linee nazionali
 MANCANO=$(python3 -c 'import json,os,sys; f=sys.argv[1]; print(json.dumps(sorted(set(open(f).read().split())) if os.path.exists(f) else []))' "$D/zone-saltate.txt")
 printf '{"giorno":"%s","ora":"%s","mancano":%s}' "$(TZ=Europe/Rome date +%F)" "$(TZ=Europe/Rome date +%H:%M)" "$MANCANO" > www/dati/aggiornato.json

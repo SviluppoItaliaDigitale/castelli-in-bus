@@ -56,9 +56,31 @@ Quello che si può scrivere nei campi «Partenza» e «Destinazione» sta in tre
 - `www/luoghi-ZONA.json`: le fermate locali di una zona d'Italia. Si legge quando serve: quando si scrive il nome di una città o di un paese di quella zona, oppure quando partenza, destinazione o «Vicino» sono già lì
 - `www/frazioni.json`: frazioni e quartieri del resto d'Italia, più di cinquantamila (per esempio «Nansignano, Frasso Telesino» o «Vomero, Napoli»). Lo prepara `strumenti/posti.py` dai dati di Overture Maps Foundation e OpenStreetMap; l'app lo legge solo quando si tocca per la prima volta un campo di ricerca. Nei suggerimenti una frazione viene dopo i comuni con lo stesso nome e, se la si trova solo per il nome del suo comune, dopo le fermate
 
-Le fermate ci sono tutte, anche quelle dove nei giorni preparati non passa nessuna corsa (linee scolastiche durante le vacanze, linee stagionali): `strumenti/prepara_gtfs.py` le scrive nel file `.ferme.json` accanto agli orari e `luoghi.py` e `zone.py` le aggiungono alla ricerca. Conta come fermata pubblicata quella che l'azienda nomina in almeno una corsa del suo orario. Queste fermate non entrano negli orari: se se ne sceglie una, il percorso usa la fermata servita più vicina e, quando entro 450 metri non ce n'è nessuna, l'app lo dice («in questo giorno non risultano corse a questa fermata»).
+Le fermate ci sono tutte, anche quelle dove nei giorni preparati non passa nessuna corsa (festivi, linee scolastiche durante le vacanze, linee stagionali): `strumenti/prepara_gtfs.py` le scrive nel file `.ferme.json` accanto agli orari e `luoghi.py` e `zone.py` le aggiungono alla ricerca e alla mappa. Queste fermate non entrano negli orari: se se ne sceglie una, l'app dice il suo stato e il percorso usa la fermata servita più vicina.
+
+Se una notte il file di una fonte manca del tutto, e non c'è nemmeno la copia tenuta, le sue fermate restano lo stesso (`lavoro/stato/fermate`), con gli orari «non garantiti».
 
 Restano fuori le fermate che un'azienda non pubblica in un file aperto: quelle l'app non può conoscerle.
+
+### Lo stato di una fermata nel giorno scelto
+
+Per ogni fermata e per ogni giorno l'app dice una di tre cose, sempre a parole e con un segno, mai solo con un colore:
+
+| Stato | Quando | Che cosa scrive l'app |
+|---|---|---|
+| Corse previste | l'orario della fonte copre quel giorno e alla fermata passa almeno una corsa | «Corse previste per [giorno]» |
+| Nessuna corsa | l'orario della fonte copre quel giorno e alla fermata non passa niente | «Nessuna corsa prevista per [giorno]» |
+| Non si sa | per quel giorno l'orario manca, è finito, non è ancora partito o è quasi vuoto | «Orari non garantiti per [giorno] – verifica con il gestore», con la fonte e la data dell'ultimo aggiornamento |
+
+- Si legge nell'elenco mentre si scrive, sulla mappa (legenda, segno sulla fermata, riga della fermata toccata), nei percorsi, in «Vicino», nell'elenco delle linee, nella pagina di una linea e nelle stazioni. Cambiando giorno stati e percorsi si rifanno da soli.
+- Un giorno per cui l'app non ha preparato gli orari si può scegliere: l'app dice che non sono garantiti e non mostra nessun percorso.
+- Le corse tenute con l'ultimo orario noto (`proroga.py`) restano visibili, ma il percorso porta scritto «Orari non garantiti»: non passano mai per confermate.
+- Un orario «quasi vuoto» ha, in un giorno feriale o di sabato, meno di un decimo delle corse di un giorno dello stesso tipo: capita in fondo ai file pubblicati a pezzi (`buchi` in `strumenti/fermate.py`). Domeniche e festivi non contano, e nelle vacanze nemmeno lo zero.
+- I dati stanno in `www/dati/calendari.json` e `www/dati/ZONA-calendari.json`, scritti da `strumenti/fermate.py`: per ogni riga del file dei luoghi la fonte, i giorni che copre e quelli in cui passa almeno una corsa. I due file portano un'impronta: se vengono da notti diverse l'app non mostra gli stati, invece di mostrare quelli di un'altra fermata. Le regole sono in `www/stati.js`.
+
+### I centri principali
+
+Ogni centro principale del Lazio (Genzano, Ciampino, Nemi…) ha una fermata fissa, scritta in `strumenti/centri.json`. Se stanotte quella fermata non ha corse vale la posizione pubblicata dall'azienda. Se non è più in nessun orario l'aggiornamento non si ferma: resta l'ultima posizione verificata, con nome, ente e data (`lavoro/stato/centri.json`, che si aggiorna ogni notte, oppure `centri.json`). Lo dicono il registro, il riepilogo della notte (`centri_tenuti` in `stato.json`) e l'app quando si sceglie quel centro. Una posizione non si inventa mai. Se un centro resta a lungo in quell'elenco, la sua fermata ha cambiato codice: si corregge in `centri.json`.
 
 Nell'elenco delle fermate di una linea il pallino pieno segna la fermata che interessa: quella vicina da cui si è aperta la linea (scheda «Vicino» e mezzi di aeroporti e stazioni), quella toccata e quelle scelte come partenza o destinazione. Lo stesso pallino pieno compare sulla cartina. Se una corsa ad anello passa due volte dalla stessa fermata, il pallino pieno segna un passaggio solo: quello con l'orario della riga da cui si è aperta la linea. A ogni fermata l'ora è quella in cui il mezzo riparte, all'ultima quella in cui arriva.
 
@@ -67,6 +89,18 @@ I campi dei luoghi si aprono vuoti: l'app non ci scrive niente da sola. Vale anc
 Un campo vuoto non propone niente: l'elenco dei luoghi compare solo quando si scrive. Le ricerche fatte non si salvano sul dispositivo; se ne era rimasto l'elenco da una versione di prima, l'app lo toglie all'avvio. Per le stazioni, nella scheda «Voli e treni», resta il menu «Stazioni principali».
 
 L'avviso di sciopero compare solo se il giorno scelto per il viaggio è un giorno di sciopero, e nel titolo porta quel giorno. Gli scioperi dei giorni dopo non si mostrano: compaiono quando si sceglie quel giorno, tra i giorni per cui l'app ha gli orari.
+
+## Prove
+
+Girano da sole a ogni proposta di modifica (`.github/workflows/prove.yml`), su dati finti piccoli e senza rete:
+
+```
+python3 -W ignore::ResourceWarning -m unittest discover -s prove
+node --test prove/stati.test.mjs
+python3 strumenti/guardia.py --autotest
+```
+
+`node prove/browser.cjs cartella_del_sito cartella_delle_immagini` prova l'app in Chromium a 375 e 1280 punti di larghezza, con l'orologio fermo al 1° gennaio 2027. Serve Playwright e una copia di `www/` con i dati dentro: si fa a mano, non su GitHub.
 
 ## Si tiene aggiornata da sola
 

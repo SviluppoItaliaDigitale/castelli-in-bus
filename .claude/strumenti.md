@@ -29,10 +29,21 @@ Sono tutti in `strumenti/` e li avvia `strumenti/aggiorna.sh`, ogni notte, da Gi
 | `posti.py` | Rilegge scuole, luoghi pubblici, frazioni e città da OpenStreetMap e Overture Maps; scrive per l'app `www/frazioni.json`, con le frazioni e i quartieri del resto d'Italia |
 | `luoghi.py` | Prepara l'elenco dei luoghi che si possono cercare nell'app, comprese le fermate senza corse nei giorni preparati |
 | `zone.py` | Prepara le fermate di ogni zona d'Italia (anche quelle senza corse nei giorni preparati), segna le stazioni dei treni e scrive la griglia che dice quale zona serve un punto: celle di un quarto di grado, più le celle piccole dei confini fra regioni; vince la zona con più passaggi alle fermate |
+| `fermate.py` | Il catalogo delle fermate: per ogni fermata la fonte, i giorni che il suo orario copre e quelli in cui passa almeno una corsa (`dati/calendari.json`, `dati/ZONA-calendari.json`); la posizione dei centri principali quando la loro fermata manca; la memoria delle fermate di una fonte che una notte non c'è. Con `fermate.py www` controlla che elenco e calendario vadano d'accordo prima di pubblicare |
+| `centri.json` | I 35 centri principali: fermata fissa, ente, posizione e giorno in cui è stata verificata |
 | `tabelloni.py` | Collega ogni stazione al suo tabellone ufficiale di RFI (legge solo l'elenco delle stazioni) |
 | `carburanti.py` | Legge i prezzi medi dei carburanti dal Ministero delle Imprese e del Made in Italy |
 | `aeroporti.py` | Rilegge le partenze dei bus per Roma dai siti di Rome Airport Bus e SIT Bus Shuttle |
 | `scioperi.py` | Legge gli scioperi dal sito del Ministero dei Trasporti |
+
+## Prove
+
+| Cosa | Dove | A cosa serve |
+|---|---|---|
+| Prove degli script | `prove/test_fermate.py`, `finti.py`, `stato_js.py` | Fanno girare gli script veri su dati finti piccoli: Capodanno, codici che mancano, feriale, orario finito, fonte assente, altre zone. Solo Python 3 e Node |
+| Prove degli stati | `prove/stati.test.mjs` | Regole di `www/stati.js` e testi in tutte le lingue |
+| Prova nel browser | `prove/browser.cjs` | L'app in Chromium a 375 e 1280 punti, con i dati veri; serve Playwright, non entra nell'app e su GitHub non gira |
+| Lavoro di controllo | `.github/workflows/prove.yml` | Le prime due, più il guardiano, a ogni proposta di modifica; sola lettura, nessun segreto |
 
 ## Disegni
 

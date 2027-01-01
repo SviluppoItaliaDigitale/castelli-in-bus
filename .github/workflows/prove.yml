@@ -1,0 +1,32 @@
+# Prove degli script e dell'app a ogni proposta di modifica: dati finti piccoli, nessuno scarico, nessuna pubblicazione.
+name: Prove
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prove-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Gli script si leggono
+        run: |
+          python3 -m py_compile strumenti/*.py
+          bash -n strumenti/aggiorna.sh
+          for F in www/*.js prove/*.cjs; do node --check "$F"; done
+      - name: Guardiano delle fonti
+        run: python3 strumenti/guardia.py --autotest
+      - name: Catalogo delle fermate e calendari
+        run: python3 -W ignore::ResourceWarning -m unittest discover -s prove -v
+      - name: Stati delle fermate e testi nell'app
+        run: node --test prove/stati.test.mjs
