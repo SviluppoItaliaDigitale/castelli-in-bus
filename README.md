@@ -85,7 +85,7 @@ Per ogni fermata e per ogni giorno l'app dice una di tre cose, sempre a parole e
 Decisione di Alessandro del 1° gennaio 2027: se nel file di Roma mancano gli orari della metro, il resto si pubblica lo stesso (`strumenti/metro.py`).
 
 - Si guarda linea per linea e giorno per giorno. Un giorno vale se la linea ha almeno un quarto delle corse di un giorno dello stesso tipo; altrimenti quel giorno la linea non ha corse nell'app, nemmeno le poche rimaste nel file.
-- Le stazioni restano nella ricerca, sulla mappa e in «Vicino» con «Orari non garantiti», la fonte e la data. Se la linea sparisce dal file, nomi e posizioni vengono dall'ultima copia verificata (`lavoro/stato/metro.json` o `strumenti/metro_roma.json`). Si chiamano «Termini, metro A», per non confonderle con le fermate dei bus.
+- Le stazioni restano nella ricerca, sulla mappa e in «Vicino» con «Orari non garantiti», la fonte e la data. Se la linea o anche una sola fermata sparisce dal file, nome e posizione vengono dall'ultima copia verificata (`lavoro/stato/metro.json` o `strumenti/metro_roma.json`): quella fermata resta «non garantita» anche quando il resto della linea ha orari validi. Si toglie solo a mano, scrivendola in `metro_roma.json` fra le `cessate` con il giorno e la fonte ufficiale: `"cessate": {"CODICE": {"data": "AAAA-MM-GG", "fonte": "indirizzo dell'avviso"}}`. Si chiamano «Termini, metro A», per non confonderle con le fermate dei bus.
 - L'app avvisa nei percorsi e nell'elenco delle linee che la metro quel giorno non c'è.
 - Lo stato «degradato» è in `stato.json`, nel riepilogo della notte e in `aggiornato.json`: finché oggi manca la metro il secondo giro della notte riprova.
 - Il ritorno è automatico: appena il file ha di nuovo orari validi la linea torna come prima.

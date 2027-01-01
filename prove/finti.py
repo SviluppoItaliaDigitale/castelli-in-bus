@@ -41,12 +41,13 @@ def cartella(D, senza=(), roma_senza=(), cotral=FERIALI, cotral_manca=False):
     if not cotral_manca: semplice(f'{D}/it_Lazio-Cotral.zip', {**di('C:'), 'c2': ('ARICCIA | Via Uccelliera', 41.72, 12.68)}, cotral, 'Cotral')
 
 METRO = json.load(open(os.path.join(STRUMENTI, 'metro_roma.json'), encoding='utf8'))['fermate']
-def roma(f, bus=TUTTI, metro=None, corse_metro=4, poche=()):
-    """Il file di Roma: autobus nei giorni «bus» e quattro linee di metro nei giorni «metro» (None: il file non ha proprio la metro). Nei giorni «poche» la metro ha una corsa su otto."""
+def roma(f, bus=TUTTI, metro=None, poche=(), linee_si=('A', 'B', 'B1', 'C'), senza=()):
+    """Il file di Roma: autobus nei giorni «bus» e quattro linee di metro nei giorni «metro» (None: il file non ha proprio la metro). Nei giorni «poche» la metro ha una corsa su otto.
+    «linee_si»: le linee che ci sono; «senza»: i codici delle fermate che mancano."""
     st = {c['codice'][2:]: (c['fermata'], c['lat'], c['lon']) for c in CENTRI if c['codice'].startswith('R:')}; corse = [('b', [(q, f'08:{i:02d}') for i, q in enumerate(st)], 'Atac')]; serv = dict(b=bus); linee = {}
     if metro is not None:
         serv.update(m=[g for g in metro if g not in poche], p=list(poche))
-        for l in ('A', 'B', 'B1', 'C'):
-            q = [x for x in METRO if l in x[4]]; st.update({x[0]: (x[1], x[2], x[3]) for x in q}); linee['ME' + l] = 1
-            corse += [(k, [(x[0], f'{9 + h}:{i % 60:02d}') for i, x in enumerate(q[:50])], 'ME' + l) for k, n in (('m', 8), ('p', 1)) for h in range(n)]
+        for l in linee_si:
+            q = [x for x in METRO if l in x[4] and x[0] not in senza]; st.update({x[0]: (x[1], x[2], x[3]) for x in q}); linee['ME' + l] = 1
+            corse += [(k, [(x[0], f'{9 + h}:{i % 60:02d}') for i, x in enumerate(q)], 'ME' + l) for k, n in (('m', 8), ('p', 1)) for h in range(n)]
     gtfs(f, st, corse, serv, 'Atac', 3, linee)

@@ -3,8 +3,8 @@
 restano nel catalogo con gli orari «non garantiti» e nessuna corsa di metro si inventa. Si guarda linea per linea e giorno per giorno, cosi' il ritorno e'
 automatico: appena il file ha di nuovo gli orari di una linea, quella linea torna come prima.
 Un giorno vale per una linea se ha almeno un quarto delle corse di un giorno dello stesso tipo (a Natale, il giorno con meno corse, ne ha piu' di un terzo).
-Le stazioni di una linea sparita dal file vengono dall'ultima copia verificata: quella delle notti prima (stato/metro.json) o metro_roma.json."""
-import collections, json, os
+Le stazioni sparite dal file, una sola o tutta la linea, vengono dall'ultima copia verificata: quella delle notti prima (stato/metro.json) o metro_roma.json."""
+import collections, datetime as dt, json, os
 import fermate
 QUI = os.path.dirname(os.path.abspath(__file__)); SOGLIA = .25
 LINEE = ('A', 'B', 'B1', 'C')
@@ -35,19 +35,29 @@ def superficie(leggi, nomi, giorni, c=None):
     while n < len(giorni) and dal and dal <= giorni[n] <= al and giorni[n] not in buchi: n += 1
     return giorni[:n]
 
-def catalogo(memoria, viste, data):
-    """Le stazioni di ogni linea: {linea: {verificata, fermate: {codice: [nome, lat, lon]}}}. «viste» sono quelle del file di stanotte; per le linee che non ci sono
-    vale la copia verificata piu' recente. Le linee viste si ricordano per le notti dopo."""
-    s = json.load(open(os.path.join(QUI, 'metro_roma.json'), encoding='utf8')); out = {}
+def catalogo(memoria, viste, data, base=None):
+    """Le stazioni di ogni linea: {linea: {codice: [nome, lat, lon, verificata]}}, dove «verificata» e' l'ultimo giorno in cui la fermata era nel file.
+    E' un inventario che si somma: metro_roma.json, le notti prima e il file di stanotte («viste»); di ogni fermata vale la copia piu' recente. Una fermata che
+    manca resta con la sua data, anche se il resto della linea c'e'. Si toglie solo se e' scritta fra le «cessate» di metro_roma.json, con il giorno e la fonte
+    ufficiale che dice che ha chiuso o che ha cambiato codice; se poi torna nel file dopo quel giorno, vale il file."""
+    s = base or json.load(open(os.path.join(QUI, 'metro_roma.json'), encoding='utf8')); out = {}
+    def segna(l, i, f):
+        v = out.setdefault(l, {}); v[i] = f if i not in v or f[3] >= v[i][3] else v[i]
     for i, n, la, lo, ll in s['fermate']:
-        for l in ll: out.setdefault(l, dict(verificata=s['verificata'], fermate={}))['fermate'][i] = [n, la, lo]
-    try: mem = json.load(open(memoria, encoding='utf8')); mem = {l: v for l, v in mem.items() if v.get('verificata') and v.get('fermate')}
-    except Exception: mem = {}
-    for l, v in mem.items():
-        if l not in out or v['verificata'] >= out[l]['verificata']: out[l] = v
+        for l in ll: segna(l, i, [n, la, lo, s['verificata']])
+    try: mem = json.load(open(memoria, encoding='utf8')).items()
+    except Exception: mem = ()
+    for l, v in mem:   # una voce fatta male si salta, le altre valgono. Le memorie scritte prima avevano un giorno solo per tutta la linea
+        try: voci = [(i, [str(f[0]), float(f[1]), float(f[2]), dt.date.fromisoformat(f[3] if len(f) > 3 else v['verificata']).isoformat()]) for i, f in v['fermate'].items()]
+        except Exception: print('metro', l, ': memoria illeggibile, valgono le altre copie'); continue
+        for i, f in voci: segna(l, i, f)
     for l, v in viste.items():
-        if v: out[l] = mem[l] = dict(verificata=data, fermate=v)
-    os.makedirs(os.path.dirname(memoria), exist_ok=True); fermate.scrivi(memoria, mem, sort_keys=True); return out
+        for i, f in v.items(): segna(l, i, [*f[:3], data])
+    for i, c in s.get('cessate', {}).items():
+        assert c.get('fonte') and c.get('data'), f'fermata cessata senza giorno o senza fonte ufficiale: {i}'
+        for v in out.values():
+            if i in v and v[i][3] < c['data']: del v[i]
+    os.makedirs(os.path.dirname(memoria), exist_ok=True); fermate.scrivi(memoria, {l: dict(verificata=max(f[3] for f in v.values()), fermate=v) for l, v in out.items() if v}, sort_keys=True); return out
 
 def nome(n, linee):
     """«Termini, metro A»: la linea nel nome distingue la stazione dalla fermata dei bus che si chiama allo stesso modo."""
