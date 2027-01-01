@@ -35,5 +35,11 @@ const STATI = (() => {
     const fonti = [...new Map(v.flatMap(x => x.fonti).map(f => [f[0], f])).values()];
     return fonti.length ? { s: 'ignoto', fonti } : { s: 'nessuna', fonti: [] };
   }
-  return { firma, apri, stato, insieme };
+  /* I quadratini (circa mezzo chilometro) che coprono tutto il cerchio di m metri attorno a un punto: quanti guardarne dipende dal raggio */
+  function quadri(la, lo, m) {
+    const y = Math.round(la * 200), x = Math.round(lo * 150), a = Math.ceil(m / 111200 * 200), b = Math.ceil(m / (111200 * Math.cos(la * Math.PI / 180)) * 150), v = [];
+    for (let i = -a; i <= a; i++) for (let j = -b; j <= b; j++) v.push((y + i) + ',' + (x + j));
+    return v;
+  }
+  return { firma, apri, stato, insieme, quadri };
 })();

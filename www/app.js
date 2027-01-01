@@ -437,11 +437,10 @@ const testoFonti = f => f.slice(0, 3).map(x => L(x[3] ? 'Fonte: {x}, ultimo aggi
 const segnoStato = (s, g) => s ? `<span class="st st-${s}">${SEGNO[s]} ${esc(testoStato(s, g))}</span>` : '';
 // le fermate del catalogo per quadratini: serve a ritrovare la voce di un punto preso dalla mappa o da una linea
 const CALENDARI = new Map(), QUADRI = new Map(); let messi = 0;
-const quadro = (la, lo) => Math.round(la * 200) + ',' + Math.round(lo * 150);
 function attorno(la, lo, m) {
   if (messi > luoghi.length) { messi = 0; QUADRI.clear(); }
-  for (; messi < luoghi.length; messi++) { const l = luoghi[messi]; if (!l.cal) continue; const k = quadro(l[2], l[3]), v = QUADRI.get(k); if (v) v.push(l); else QUADRI.set(k, [l]); }
-  const v = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const l of QUADRI.get(quadro(la + i / 200, lo + j / 150)) || []) { const d = dist(la, lo, l[2], l[3]) * 1000; if (d <= m) v.push([d, l]); }
+  for (; messi < luoghi.length; messi++) { const l = luoghi[messi]; if (!l.cal) continue; const k = STATI.quadri(l[2], l[3], 0)[0], v = QUADRI.get(k); if (v) v.push(l); else QUADRI.set(k, [l]); }
+  const v = []; for (const k of STATI.quadri(la, lo, m)) for (const l of QUADRI.get(k) || []) { const d = dist(la, lo, l[2], l[3]) * 1000; if (d <= m) v.push([d, l]); }
   return v.sort((a, b) => a[0] - b[0]);
 }
 // la voce del catalogo che corrisponde a una fermata: stesso posto, oppure stesso nome a pochi passi (le due paline della stessa fermata sono una voce sola)

@@ -24,6 +24,13 @@ test('un calendario che non corrisponde o e\' fatto male si rifiuta', () => {
   for (const x of [{ firma: 1 }, { n: 4 }, { voci: [0, 4] }, { voci: [9, 5] }, { voci: [0, 1.5, 0, 3.5] }, { tipi: [[7, 1], [0, 0], [1, 3], [0, 0]] }, { giorni: ['<b>'] }, { fonti: [['a', 1, 2, 3]] }, { giorni: null }]) assert.equal(S.apri(cal(x), L), null, JSON.stringify(x));
   assert.equal(S.apri(null, L), null); assert.equal(S.apri(cal(), [...L.slice(0, 4), ['Altro', 'Cotral', 41.6, 12.6]]), null);
 });
+test('le fermate entro un raggio si trovano tutte, anche a due quadratini di distanza', () => {
+  for (const la of [36.7, 41.80249, 46.9]) for (const m of [450, 1000 / 1.3]) for (let g = 0; g < 360; g += 5) for (const s of [0, .0013, .0024, .0031]) {
+    const y = la + s, x = 12.6 + s, r = g * Math.PI / 180, d = m * .999, q = S.quadri(y + d * Math.cos(r) / 111200, x + d * Math.sin(r) / (111200 * Math.cos(y * Math.PI / 180)), 0)[0];
+    assert.ok(S.quadri(y, x, m).includes(q), [la, m, g, s].join());
+  }
+  assert.ok(S.quadri(41.80249, 12.6, 1000 / 1.3).includes(S.quadri(41.808, 12.6, 0)[0]));
+});
 test('i testi degli stati ci sono in tutte le lingue, con gli stessi spazi da riempire', () => {
   const { CHIAVI, TESTI } = vm.runInNewContext(fs.readFileSync(new URL('lingue.js', W), 'utf8') + ';({CHIAVI, TESTI})', { navigator: { languages: ['it'] }, localStorage: { getItem: () => null }, document: { documentElement: {} } });
   const mie = ['Corse previste per {d}', 'Nessuna corsa prevista per {d}', 'Orari non garantiti per {d} – verifica con il gestore', 'Corse previste', 'Nessuna corsa prevista', 'Orari non garantiti'], buchi = s => (s.match(/\{\w\}/g) || []).sort().join();
